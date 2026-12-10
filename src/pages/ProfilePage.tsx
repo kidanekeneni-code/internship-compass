@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
+import { CheckCircle2, ArrowRight, ArrowLeft, Trash2 } from 'lucide-react';
 import { PageRoute, StudentProfile } from '../types';
 import { CAREER_FIELDS, ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
-import { calculateProfileCompletion } from '../utils/storage';
+import { calculateProfileCompletion, DEFAULT_PROFILE } from '../utils/storage';
 
 interface ProfilePageProps {
   profile: StudentProfile;
   onSaveProfile: (next: StudentProfile) => void;
+  onClearProfile: () => void;
   onNavigate: (page: PageRoute) => void;
 }
 
@@ -69,7 +70,12 @@ const STEPS = [
   { id: 3, title: 'Scholarship preferences' },
 ];
 
-export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageProps) {
+export function ProfilePage({
+  profile,
+  onSaveProfile,
+  onClearProfile,
+  onNavigate,
+}: ProfilePageProps) {
   const [draft, setDraft] = useState<StudentProfile>({
     ...profile,
     nationality: profile.nationality || 'Ethiopian',
@@ -78,6 +84,8 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
   const [customSkill, setCustomSkill] = useState('');
   const [customTech, setCustomTech] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [clearedNotice, setClearedNotice] = useState(false);
 
   const completion = calculateProfileCompletion(draft);
 
@@ -85,6 +93,7 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
     const withFlag: StudentProfile = { ...updated, hasSavedProfile: true };
     setDraft(withFlag);
     onSaveProfile(withFlag);
+    setClearedNotice(false);
   };
 
   const toggleArrayValue = (key: keyof StudentProfile, value: string) => {
@@ -92,11 +101,23 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
     const next = current.includes(value)
       ? current.filter((v) => v !== value)
       : [...current, value];
-    persist({ ...draft, [key]: next });
+    const updated = { ...draft, [key]: next };
+    if (draft.hasSavedProfile) {
+      persist(updated);
+    } else {
+      setDraft(updated);
+      setClearedNotice(false);
+    }
   };
 
   const updateField = <K extends keyof StudentProfile>(key: K, value: StudentProfile[K]) => {
-    persist({ ...draft, [key]: value });
+    const updated = { ...draft, [key]: value };
+    if (draft.hasSavedProfile) {
+      persist(updated);
+    } else {
+      setDraft(updated);
+      setClearedNotice(false);
+    }
   };
 
   const addSkill = (e: React.FormEvent) => {
@@ -119,14 +140,28 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
     setCustomTech('');
   };
 
+  const handleSaveContinue = () => {
+    persist(draft);
+    setStep((prev) => prev + 1);
+  };
+
   const handleSaveFinish = () => {
     persist(draft);
     setSavedNotice(true);
     window.setTimeout(() => setSavedNotice(false), 3500);
   };
 
+  const handleConfirmClearProfile = () => {
+    onClearProfile();
+    setDraft(DEFAULT_PROFILE);
+    setConfirmingClear(false);
+    setSavedNotice(false);
+    setClearedNotice(true);
+    setStep(0);
+  };
+
   return (
-    <div className="pt-6 sm:pt-8 pb-16 max-w-[820px] mx-auto space-y-6">
+    <div className="pt-6 sm:pt-8 pb-24 max-w-[820px] mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-heading text-[28px] sm:text-[32px] font-extrabold text-[#252B27]">
@@ -138,14 +173,76 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('explore')}
-          className="min-h-[44px] px-4 py-2 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#F7F5EF] text-[#252B27] font-heading text-[14px] font-semibold whitespace-nowrap self-start"
-        >
-          Skip &amp; browse opportunities
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
+          {(draft.hasSavedProfile || profile.hasSavedProfile) && !confirmingClear && (
+            <button
+              type="button"
+              onClick={() => setConfirmingClear(true)}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#F6E9E2] text-[#C44D4D] font-heading text-[14px] font-semibold whitespace-nowrap"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Clear profile</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigate('explore')}
+            className="min-h-[44px] px-4 py-2 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#F7F5EF] text-[#252B27] font-heading text-[14px] font-semibold whitespace-nowrap"
+          >
+            Skip &amp; browse opportunities
+          </button>
+        </div>
       </div>
+
+      {confirmingClear && (
+        <div
+          role="alertdialog"
+          aria-labelledby="clear-profile-title"
+          className="bg-[#F6E9E2] border border-[#C44D4D]/35 rounded-[14px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div>
+            <h2 id="clear-profile-title" className="font-heading text-[16px] font-bold text-[#252B27]">
+              Clear your saved profile?
+            </h2>
+            <p className="mt-1 text-[14px] text-[#252B27]/85">
+              This removes your saved preferences from this browser and hides match percentages until
+              you save a profile again.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setConfirmingClear(false)}
+              className="min-h-[44px] px-4 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[#252B27] font-heading text-[14px] font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmClearProfile}
+              className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#C44D4D] hover:bg-[#a93c3c] text-white font-heading text-[14px] font-semibold"
+            >
+              Confirm clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      {clearedNotice && (
+        <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-4 text-[14px] text-[#252B27] flex flex-wrap items-center justify-between gap-3">
+          <span>
+            Profile cleared. Match percentages are hidden and listings now show &ldquo;Create your
+            profile to get matches&rdquo;.
+          </span>
+          <button
+            type="button"
+            onClick={() => onNavigate('explore')}
+            className="font-heading font-semibold text-[#214C3A] underline"
+          >
+            Browse opportunities
+          </button>
+        </div>
+      )}
 
       {/* Completion bar + step tabs */}
       <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-5">
@@ -871,7 +968,7 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
             {step < STEPS.length - 1 ? (
               <button
                 type="button"
-                onClick={() => setStep((prev) => prev + 1)}
+                onClick={handleSaveContinue}
                 className="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-[10px] bg-[#214C3A] hover:bg-[#193C2E] text-white font-heading text-[14px] font-semibold"
               >
                 <span>Save &amp; Continue</span>

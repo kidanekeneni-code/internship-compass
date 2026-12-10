@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   DemoUser,
+  DiscoveryCheckLog,
+  DiscoveryCheckResult,
   ExploreFilters,
   FeedTab,
   IssueReport,
@@ -8,33 +10,44 @@ import {
   OpportunityActivity,
   OpportunityCategory,
   PageRoute,
+  ReviewItemStatus,
+  ReviewQueueItem,
+  SourceRegistryItem,
   StudentProfile,
   TrackedApplication,
   TrackerStatus,
 } from './types';
 import {
+  clearProfileStorage,
   loadActivity,
   loadCareerCheckedSkills,
   loadCompareIds,
   loadDemoUser,
+  loadDiscoveryQueue,
   loadFollowedOrgs,
   loadOpportunities,
   loadProfile,
   loadReports,
+  loadReviewQueue,
   loadSavedIds,
+  loadSources,
   loadTracker,
   resetOpportunitiesToDefault,
   saveActivity,
   saveCareerCheckedSkills,
   saveCompareIds,
   saveDemoUser,
+  saveDiscoveryQueue,
   saveFollowedOrgs,
   saveOpportunities,
   saveProfile,
   saveReports,
+  saveReviewQueue,
   saveSavedIds,
+  saveSources,
   saveTracker,
 } from './utils/storage';
+import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from './data/adminWorkflowData';
 import { DEFAULT_FILTERS } from './utils/filtering';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -49,6 +62,8 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TrackerPage } from './pages/TrackerPage';
 import { AdminPage } from './pages/AdminPage';
+import { AdminSourcesPage } from './pages/AdminSourcesPage';
+import { AdminReviewQueuePage } from './pages/AdminReviewQueuePage';
 import { AuthPage } from './pages/AuthPage';
 
 export default function App() {
@@ -71,6 +86,11 @@ export default function App() {
   const [careerCheckedSkills, setCareerCheckedSkills] = useState<string[]>(() =>
     loadCareerCheckedSkills()
   );
+  const [sources, setSources] = useState<SourceRegistryItem[]>(() => loadSources());
+  const [discoveryQueue, setDiscoveryQueue] = useState<DiscoveryCheckLog[]>(() =>
+    loadDiscoveryQueue()
+  );
+  const [reviewQueue, setReviewQueue] = useState<ReviewQueueItem[]>(() => loadReviewQueue());
 
   const [filters, setFilters] = useState<ExploreFilters>(DEFAULT_FILTERS);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -278,6 +298,11 @@ export default function App() {
     saveProfile(nextProfile);
   };
 
+  const handleClearProfile = () => {
+    const reset = clearProfileStorage();
+    setProfile(reset);
+  };
+
   const handleSaveOpportunities = (next: Opportunity[]) => {
     setOpportunities(next);
     saveOpportunities(next);
@@ -288,19 +313,63 @@ export default function App() {
     setOpportunities(defaults);
   };
 
+  const handleRunSourceCheck = (
+    sourceId: string,
+    result: DiscoveryCheckResult,
+    checkedAtLabel: string
+  ) => {
+    const target = sources.find((s) => s.id === sourceId);
+    const updatedSources = sources.map((s) =>
+      s.id === sourceId
+        ? {
+            ...s,
+            lastChecked: checkedAtLabel,
+            lastChange: result,
+            healthStatus:
+              result === 'Change found — sent to review'
+                ? ('Needs attention' as const)
+                : ('Healthy' as const),
+          }
+        : s
+    );
+    setSources(updatedSources);
+    saveSources(updatedSources);
+
+    const logEntry: DiscoveryCheckLog = {
+      id: `chk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      sourceId,
+      sourceName: target?.name || sourceId,
+      checkedAt: checkedAtLabel,
+      result,
+    };
+    const nextQueue = [logEntry, ...discoveryQueue].slice(0, 50);
+    setDiscoveryQueue(nextQueue);
+    saveDiscoveryQueue(nextQueue);
+  };
+
+  const handleResetSources = () => {
+    setSources(INITIAL_SOURCE_REGISTRY);
+    saveSources(INITIAL_SOURCE_REGISTRY);
+    setDiscoveryQueue([]);
+    saveDiscoveryQueue([]);
+  };
+
+  const handleUpdateReviewStatus = (itemId: string, nextStatus: ReviewItemStatus) => {
+    const updated = reviewQueue.map((item) =>
+      item.id === itemId ? { ...item, status: nextStatus } : item
+    );
+    setReviewQueue(updated);
+    saveReviewQueue(updated);
+  };
+
+  const handleResetReviewQueue = () => {
+    setReviewQueue(INITIAL_REVIEW_QUEUE);
+    saveReviewQueue(INITIAL_REVIEW_QUEUE);
+  };
+
   const handleLogin = (user: DemoUser) => {
     setDemoUser(user);
     saveDemoUser(user);
-    if (!profile.fullName) {
-      const updated: StudentProfile = {
-        ...profile,
-        hasSavedProfile: true,
-        fullName: user.name,
-        university: profile.university || user.university,
-      };
-      setProfile(updated);
-      saveProfile(updated);
-    }
   };
 
   const handleLogout = () => {
@@ -467,6 +536,7 @@ export default function App() {
           <ProfilePage
             profile={profile}
             onSaveProfile={handleSaveProfile}
+            onClearProfile={handleClearProfile}
             onNavigate={navigate}
           />
         )}
@@ -493,6 +563,28 @@ export default function App() {
             onSaveOpportunities={handleSaveOpportunities}
             onResetOpportunities={handleResetOpportunities}
             onClearReport={handleClearReport}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'admin_sources' && (
+          <AdminSourcesPage
+            sources={sources}
+            discoveryQueue={discoveryQueue}
+            opportunities={opportunities}
+            onRunSourceCheck={handleRunSourceCheck}
+            onResetSources={handleResetSources}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'admin_review' && (
+          <AdminReviewQueuePage
+            reviewQueue={reviewQueue}
+            onUpdateReviewStatus={handleUpdateReviewStatus}
+            onResetReviewQueue={handleResetReviewQueue}
+            onOpenDetail={handleOpenDetail}
+            onNavigate={navigate}
           />
         )}
 
@@ -508,11 +600,19 @@ export default function App() {
       </main>
 
       {currentPage !== 'detail' && (
-        <Footer onNavigate={navigate} onOpenReportModal={() => handleOpenReport()} />
+        <Footer
+          onNavigate={navigate}
+          onOpenReportModal={() => handleOpenReport()}
+          hasCompareBar={showFloatingCompareBar}
+        />
       )}
       {currentPage === 'detail' && (
         <div className="hidden lg:block">
-          <Footer onNavigate={navigate} onOpenReportModal={() => handleOpenReport()} />
+          <Footer
+            onNavigate={navigate}
+            onOpenReportModal={() => handleOpenReport()}
+            hasCompareBar={showFloatingCompareBar}
+          />
         </div>
       )}
 

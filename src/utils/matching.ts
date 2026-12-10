@@ -37,19 +37,37 @@ const ETHIOPIA_PATHWAY_UNIVERSITIES = [
 ];
 
 export function hasActiveProfile(profile: StudentProfile): boolean {
-  if (profile.hasSavedProfile) return true;
+  if (!profile.hasSavedProfile) return false;
   return Boolean(
     profile.university.trim() ||
       profile.department.trim() ||
+      profile.academicYear.trim() ||
+      profile.currentLevel.trim() ||
       profile.fieldOfStudy.trim() ||
       profile.specialisation.trim() ||
       profile.scholarshipField.trim() ||
+      profile.scholarshipSpecialisation.trim() ||
       profile.interests.length > 0 ||
       profile.skills.length > 0 ||
       profile.preferredTechnologies.length > 0 ||
       profile.scholarshipLevels.length > 0 ||
       profile.preferredRegions.length > 0 ||
-      profile.preferredCountries.length > 0
+      profile.preferredCountries.length > 0 ||
+      profile.preferredDestinations.trim() ||
+      profile.internshipArrangement.trim() ||
+      profile.paidPreference ||
+      profile.organisationTypes.length > 0 ||
+      profile.internshipDuration.trim() ||
+      profile.commitmentType ||
+      profile.experienceTier ||
+      profile.targetOrganisations.length > 0 ||
+      profile.fundingPreference ||
+      profile.studyEnvironment.trim() ||
+      profile.gpa.trim() ||
+      profile.languageQualifications.trim() ||
+      profile.willingToRelocate ||
+      profile.scholarshipDuration.trim() ||
+      profile.applicationFeePreference
   );
 }
 

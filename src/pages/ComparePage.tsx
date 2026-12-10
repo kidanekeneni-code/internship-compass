@@ -36,7 +36,7 @@ export function ComparePage({
   const unselected = scholarships.filter((s) => !compareIds.includes(s.id));
 
   return (
-    <div className="pt-6 sm:pt-8 pb-14 space-y-6">
+    <div className="pt-6 sm:pt-8 pb-28 sm:pb-24 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <button

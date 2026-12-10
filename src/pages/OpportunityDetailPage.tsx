@@ -453,6 +453,74 @@ export function OpportunityDetailPage({
               </button>
             </div>
           </section>
+
+          {/* Freshness & Change History (Phase 8) */}
+          <section
+            aria-labelledby="change-history-heading"
+            className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 sm:p-7 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="change-history-heading"
+                className="font-heading text-[20px] font-bold text-[#252B27]"
+              >
+                Change history
+              </h2>
+              {deadline.isClosed && (
+                <span className="inline-flex items-center px-3 py-1 rounded-[8px] border border-[#C44D4D]/30 bg-[#F6E9E2] text-[#C44D4D] font-heading text-[12px] font-bold">
+                  Closed / Historical
+                </span>
+              )}
+            </div>
+
+            {deadline.isClosed && (
+              <p className="text-[13px] text-[#C44D4D] font-medium">
+                Closed / Historical record — this programme&apos;s deadline has passed and it is
+                kept visible for reference and preparation only.
+              </p>
+            )}
+
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#F7F5EF] border border-[#E6E5DD] rounded-[10px] p-4 text-[13px]">
+              <div>
+                <dt className="text-[#737B74]">Published date</dt>
+                <dd className="mt-0.5 font-heading font-bold text-[#252B27] tabular-nums">
+                  {opportunity.publishedDate}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#737B74]">Discovered date</dt>
+                <dd className="mt-0.5 font-heading font-bold text-[#252B27] tabular-nums">
+                  {opportunity.discoveredDate}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#737B74]">Last verified date</dt>
+                <dd className="mt-0.5 font-heading font-bold text-[#214C3A] tabular-nums">
+                  {opportunity.lastVerifiedDate}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="space-y-2 pt-1">
+              <h3 className="font-heading text-[14px] font-bold text-[#252B27]">
+                Verification &amp; deadline log
+              </h3>
+              {opportunity.changeHistory && opportunity.changeHistory.length > 0 ? (
+                <ul className="divide-y divide-[#E6E5DD] border border-[#E6E5DD] rounded-[10px]">
+                  {opportunity.changeHistory.map((entry) => (
+                    <li key={entry.id} className="px-4 py-3 text-[14px] text-[#252B27]">
+                      {entry.summary}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[14px] text-[#737B74]">
+                  {opportunity.discoveredDate} — Added to Internship Compass (
+                  {opportunity.verificationStatus})
+                </p>
+              )}
+            </div>
+          </section>
         </article>
 
         {/* Right Deadline & Apply Panel */}

@@ -56,6 +56,12 @@ export interface VerificationChecklist {
   eligibilityConfirmed: boolean;
 }
 
+export interface ChangeHistoryEntry {
+  id: string;
+  date: string;
+  summary: string;
+}
+
 export interface Opportunity {
   id: string;
   title: string;
@@ -88,6 +94,71 @@ export interface Opportunity {
   requiredDocuments: string[];
   applicationSteps: string[];
   verificationChecklist?: VerificationChecklist;
+  changeHistory?: ChangeHistoryEntry[];
+}
+
+export type SourceType = 'Scholarship funder' | 'University' | 'Employer';
+export type SourceReliability = 'A' | 'B' | 'C' | 'D';
+export type SourceHealthStatus = 'Healthy' | 'Needs attention' | 'Not checked yet';
+
+export interface SourceRegistryItem {
+  id: string;
+  name: string;
+  organisation: string;
+  type: SourceType;
+  country: string;
+  reliability: SourceReliability;
+  officialUrlDisplay: string;
+  officialHref: string | null;
+  monitoringFrequencyTarget: string;
+  lastChecked: string;
+  lastChange: string;
+  healthStatus: SourceHealthStatus;
+  relatedOpportunityIds: string[];
+}
+
+export type DiscoveryCheckResult = 'No change' | 'Change found — sent to review';
+
+export interface DiscoveryCheckLog {
+  id: string;
+  sourceId: string;
+  sourceName: string;
+  checkedAt: string;
+  result: DiscoveryCheckResult;
+}
+
+export type ExtractionConfidence = 'High' | 'Medium' | 'Low';
+export type ReviewItemStatus =
+  | 'Ready for review'
+  | 'Published'
+  | 'In admin review'
+  | 'Verification pending';
+
+export interface ExtractionField {
+  key:
+    | 'type'
+    | 'title'
+    | 'organisation'
+    | 'deadline'
+    | 'eligibility'
+    | 'funding'
+    | 'skills'
+    | 'officialUrl';
+  label: string;
+  value: string;
+  evidence: string;
+  confidence: ExtractionConfidence;
+  critical: boolean;
+}
+
+export interface ReviewQueueItem {
+  id: string;
+  opportunityId: string;
+  title: string;
+  sourceName: string;
+  discoveredDate: string;
+  status: ReviewItemStatus;
+  fields: ExtractionField[];
 }
 
 export interface OrganisationToFollow {
@@ -178,6 +249,8 @@ export type PageRoute =
   | 'profile'
   | 'tracker'
   | 'admin'
+  | 'admin_sources'
+  | 'admin_review'
   | 'login'
   | 'register';
 

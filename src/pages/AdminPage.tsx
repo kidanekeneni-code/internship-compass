@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
-import { Plus, RotateCcw, CheckCircle2, Edit3, ShieldAlert } from 'lucide-react';
+import { Plus, RotateCcw, CheckCircle2, Edit3, ShieldAlert, RefreshCw } from 'lucide-react';
 import {
   AdminStatus,
   Arrangement,
   AvailabilityStatus,
+  ChangeHistoryEntry,
   IssueReport,
   Opportunity,
   OpportunityCategory,
+  PageRoute,
   VerificationChecklist,
   VerificationStatus,
 } from '../types';
+import { computeDeadlineInfo } from '../data/opportunities';
 
 interface AdminPageProps {
   opportunities: Opportunity[];
@@ -17,6 +20,20 @@ interface AdminPageProps {
   onSaveOpportunities: (next: Opportunity[]) => void;
   onResetOpportunities: () => void;
   onClearReport: (reportId: string) => void;
+  onNavigate: (page: PageRoute) => void;
+}
+
+function getTodayFormatted(): { isoDate: string; displayDate: string } {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const displayDate = now.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  return { isoDate: `${year}-${month}-${day}`, displayDate };
 }
 
 const ADMIN_STATUSES: AdminStatus[] = [
@@ -54,9 +71,11 @@ export function AdminPage({
   onSaveOpportunities,
   onResetOpportunities,
   onClearReport,
+  onNavigate,
 }: AdminPageProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [lastRecheckedId, setLastRecheckedId] = useState<string | null>(null);
 
   // Create/Edit form state
   const [formTitle, setFormTitle] = useState('');
@@ -134,33 +153,56 @@ export function AdminPage({
           ? 'Open'
           : 'Check official site';
 
+    const { isoDate, displayDate } = getTodayFormatted();
+    const nextDeadlineDisplay = formDeadlineDisplay.trim() || 'Check official site';
+    const nextDeadlineIso = formDeadlineIso.trim() || null;
+
     if (editingId) {
-      const updated = opportunities.map((o) =>
-        o.id === editingId
-          ? {
-              ...o,
-              title: formTitle.trim(),
-              org: formOrg.trim(),
-              category: formCategory,
-              country: formCountry.trim() || 'Check official site',
-              location: formLocation.trim() || 'Check official site',
-              arrangement: formArrangement,
-              level: formLevel.trim() || 'Check official site',
-              funding: formFunding.trim() || 'Check official site',
-              deadlineDisplay: formDeadlineDisplay.trim() || 'Check official site',
-              deadlineIso: formDeadlineIso.trim() || null,
-              officialUrl: formOfficialUrl.trim() || 'https://',
-              sourceUrl: formOfficialUrl.trim() || 'https://',
-              description: formDescription.trim() || 'Check official site for full description.',
-              adminStatus: formAdminStatus,
-              verificationStatus,
-              availabilityStatus,
-              lastVerifiedDate:
-                verificationStatus === 'Verified' ? '2026-12-10' : 'Check official site',
-              verificationChecklist: formChecklist,
-            }
-          : o
-      );
+      const updated = opportunities.map((o) => {
+        if (o.id !== editingId) return o;
+        const existingHistory = o.changeHistory || [];
+        const newEntries: ChangeHistoryEntry[] = [];
+
+        if (nextDeadlineDisplay !== o.deadlineDisplay || nextDeadlineIso !== o.deadlineIso) {
+          newEntries.push({
+            id: `hist-${Date.now()}-dl`,
+            date: displayDate,
+            summary: `${displayDate} — Deadline changed from ${o.deadlineDisplay} to ${nextDeadlineDisplay}`,
+          });
+        }
+
+        if (formAdminStatus !== o.adminStatus) {
+          newEntries.push({
+            id: `hist-${Date.now()}-st`,
+            date: displayDate,
+            summary: `${displayDate} — Status changed from ${o.adminStatus} to ${formAdminStatus}`,
+          });
+        }
+
+        return {
+          ...o,
+          title: formTitle.trim(),
+          org: formOrg.trim(),
+          category: formCategory,
+          country: formCountry.trim() || 'Check official site',
+          location: formLocation.trim() || 'Check official site',
+          arrangement: formArrangement,
+          level: formLevel.trim() || 'Check official site',
+          funding: formFunding.trim() || 'Check official site',
+          deadlineDisplay: nextDeadlineDisplay,
+          deadlineIso: nextDeadlineIso,
+          officialUrl: formOfficialUrl.trim() || 'https://',
+          sourceUrl: formOfficialUrl.trim() || 'https://',
+          description: formDescription.trim() || 'Check official site for full description.',
+          adminStatus: formAdminStatus,
+          verificationStatus,
+          availabilityStatus,
+          lastVerifiedDate:
+            verificationStatus === 'Verified' ? isoDate : 'Check official site',
+          verificationChecklist: formChecklist,
+          changeHistory: [...newEntries, ...existingHistory],
+        };
+      });
       onSaveOpportunities(updated);
     } else {
       const newOpp: Opportunity = {
@@ -182,14 +224,14 @@ export function AdminPage({
           formFunding.toLowerCase().includes('fully funded') ? 'Fully funded' : 'Check official site',
         experienceRequirement: 'Check official site',
         duration: 'Check official site',
-        deadlineIso: formDeadlineIso.trim() || null,
-        deadlineDisplay: formDeadlineDisplay.trim() || 'Check official site',
+        deadlineIso: nextDeadlineIso,
+        deadlineDisplay: nextDeadlineDisplay,
         officialUrl: formOfficialUrl.trim() || 'https://',
         sourceUrl: formOfficialUrl.trim() || 'https://',
-        publishedDate: '2026-12-10',
-        discoveredDate: '2026-12-10',
+        publishedDate: isoDate,
+        discoveredDate: isoDate,
         lastVerifiedDate:
-          verificationStatus === 'Verified' ? '2026-12-10' : 'Check official site',
+          verificationStatus === 'Verified' ? isoDate : 'Check official site',
         verificationStatus,
         availabilityStatus,
         adminStatus: formAdminStatus,
@@ -197,6 +239,13 @@ export function AdminPage({
         requiredDocuments: ['Check official site'],
         applicationSteps: ['Visit the official website to review requirements and submit directly.'],
         verificationChecklist: formChecklist,
+        changeHistory: [
+          {
+            id: `hist-${Date.now()}-create`,
+            date: displayDate,
+            summary: `${displayDate} — Created in Admin (${formAdminStatus}, deadline: ${nextDeadlineDisplay})`,
+          },
+        ],
       };
       onSaveOpportunities([newOpp, ...opportunities]);
     }
@@ -206,10 +255,16 @@ export function AdminPage({
   };
 
   const quickSetStatus = (id: string, nextStatus: AdminStatus) => {
+    const { isoDate, displayDate } = getTodayFormatted();
     const updated = opportunities.map((o) => {
       if (o.id !== id) return o;
       const isVerified = nextStatus === 'Verified' || nextStatus === 'Published';
       const isClosed = nextStatus === 'Closed' || nextStatus === 'Expired';
+      const entry: ChangeHistoryEntry = {
+        id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        date: displayDate,
+        summary: `${displayDate} — Admin status updated from ${o.adminStatus} to ${nextStatus}`,
+      };
       return {
         ...o,
         adminStatus: nextStatus,
@@ -223,10 +278,37 @@ export function AdminPage({
           : o.deadlineIso
             ? ('Open' as const)
             : ('Check official site' as const),
-        lastVerifiedDate: isVerified ? '2026-12-10' : o.lastVerifiedDate,
+        lastVerifiedDate: isVerified ? isoDate : o.lastVerifiedDate,
+        changeHistory: [entry, ...(o.changeHistory || [])],
       };
     });
     onSaveOpportunities(updated);
+  };
+
+  const handleRecheck = (id: string) => {
+    const { isoDate, displayDate } = getTodayFormatted();
+    const updated = opportunities.map((o) => {
+      if (o.id !== id) return o;
+      const dl = computeDeadlineInfo(o);
+      let summary = `${displayDate} — Rechecked, deadline confirmed ${o.deadlineDisplay}`;
+      if (dl.isClosed) {
+        summary = `${displayDate} — Rechecked, confirmed Closed / Historical (${o.deadlineDisplay})`;
+      } else if (dl.isUnconfirmed) {
+        summary = `${displayDate} — Rechecked, deadline remains unconfirmed (${o.deadlineDisplay})`;
+      }
+      const entry: ChangeHistoryEntry = {
+        id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        date: displayDate,
+        summary,
+      };
+      return {
+        ...o,
+        lastVerifiedDate: isoDate,
+        changeHistory: [entry, ...(o.changeHistory || [])],
+      };
+    });
+    onSaveOpportunities(updated);
+    setLastRecheckedId(id);
   };
 
   const toggleChecklistItem = (id: string, key: keyof VerificationChecklist) => {
@@ -245,7 +327,32 @@ export function AdminPage({
   };
 
   return (
-    <div className="pt-6 sm:pt-8 pb-12 space-y-8">
+    <div className="pt-6 sm:pt-8 pb-24 space-y-8">
+      {/* Admin Sub-Navigation */}
+      <nav aria-label="Admin sections" className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onNavigate('admin')}
+          aria-current="page"
+          className="min-h-[42px] px-4 py-2 rounded-[10px] bg-[#214C3A] text-white font-heading text-[13px] font-semibold"
+        >
+          Listings &amp; Verification
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('admin_sources')}
+          className="min-h-[42px] px-4 py-2 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#E6EEE7] text-[#252B27] font-heading text-[13px] font-semibold"
+        >
+          Sources (Phase 6)
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('admin_review')}
+          className="min-h-[42px] px-4 py-2 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#E6EEE7] text-[#252B27] font-heading text-[13px] font-semibold"
+        >
+          Review Queue (Phase 7)
+        </button>
+      </nav>
       {/* Header */}
       <div className="bg-[#F6E9E2] border border-[#E6E5DD] rounded-[18px] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -556,8 +663,16 @@ export function AdminPage({
                       {opp.title}
                     </h3>
                     <p className="text-[13px] text-[#737B74]">
-                      {opp.org} · Deadline: {opp.deadlineDisplay}
+                      {opp.org} · Deadline: {opp.deadlineDisplay} · Last verified:{' '}
+                      <span className="font-medium text-[#252B27] tabular-nums">
+                        {opp.lastVerifiedDate}
+                      </span>
                     </p>
+                    {lastRecheckedId === opp.id && (
+                      <p className="mt-1 text-[12px] font-medium text-[#287A52]">
+                        Rechecked today — last verified date and Change history updated.
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -573,6 +688,15 @@ export function AdminPage({
                         </option>
                       ))}
                     </select>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRecheck(opp.id)}
+                      className="min-h-[40px] px-3 py-1.5 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#E6EEE7] text-[#214C3A] font-heading text-[13px] font-semibold inline-flex items-center gap-1"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Recheck</span>
+                    </button>
 
                     <button
                       type="button"

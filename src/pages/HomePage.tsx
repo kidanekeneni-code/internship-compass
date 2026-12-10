@@ -135,7 +135,7 @@ export function HomePage({
   };
 
   return (
-    <div className="space-y-16 pb-8">
+    <div className="space-y-16 pb-28 sm:pb-24">
       {/* 1. Editorial Hero Split */}
       <section aria-labelledby="hero-headline" className="pt-6 sm:pt-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">

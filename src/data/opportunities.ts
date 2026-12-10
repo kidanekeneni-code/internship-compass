@@ -148,6 +148,18 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       fundingVerified: true,
       eligibilityConfirmed: true,
     },
+    changeHistory: [
+      {
+        id: 'hist-daad-phd-1',
+        date: '10 Dec 2026',
+        summary: '10 Dec 2026 — Verified, deadline confirmed 21 Dec 2026',
+      },
+      {
+        id: 'hist-daad-phd-2',
+        date: '10 Dec 2026',
+        summary: '10 Dec 2026 — Discovered from official DAAD source (daad.de)',
+      },
+    ],
   },
   {
     id: 'sciences-po-mastercard-ethiopia-2027',
@@ -201,6 +213,18 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       fundingVerified: true,
       eligibilityConfirmed: true,
     },
+    changeHistory: [
+      {
+        id: 'hist-sciencespo-1',
+        date: '10 Dec 2026',
+        summary: '10 Dec 2026 — Verified, scholarship-request deadline confirmed 14 Dec 2026',
+      },
+      {
+        id: 'hist-sciencespo-2',
+        date: '10 Dec 2026',
+        summary: '10 Dec 2026 — Discovered from Sciences Po Mastercard Foundation programme page',
+      },
+    ],
   },
   {
     id: 'chevening-uk-masters-2027-28',
@@ -257,6 +281,19 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       fundingVerified: true,
       eligibilityConfirmed: true,
     },
+    changeHistory: [
+      {
+        id: 'hist-chevening-1',
+        date: '10 Dec 2026',
+        summary:
+          '10 Dec 2026 — Verified Closed / Historical (2027/28 deadline passed 6 Oct 2026 11:00 UTC)',
+      },
+      {
+        id: 'hist-chevening-2',
+        date: '10 Dec 2026',
+        summary: '10 Dec 2026 — Discovered from official Chevening site (chevening.org)',
+      },
+    ],
   },
   {
     id: 'daad-msc-environmental-health-jimma-2027',
@@ -305,6 +342,19 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       fundingVerified: true,
       eligibilityConfirmed: true,
     },
+    changeHistory: [
+      {
+        id: 'hist-daad-jimma-1',
+        date: '10 Dec 2026',
+        summary:
+          '10 Dec 2026 — Verified Closed / Historical (Sept 2027 intake deadline passed 12 Nov 2026)',
+      },
+      {
+        id: 'hist-daad-jimma-2',
+        date: '10 Dec 2026',
+        summary: '10 Dec 2026 — Discovered from official DAAD call (daad.de)',
+      },
+    ],
   },
   {
     id: 'mastercard-aau-scholars-program',
@@ -361,6 +411,19 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       fundingVerified: true,
       eligibilityConfirmed: false,
     },
+    changeHistory: [
+      {
+        id: 'hist-mc-aau-1',
+        date: '10 Dec 2026',
+        summary:
+          '10 Dec 2026 — Marked Verification pending (next annual cycle deadline unconfirmed on official site)',
+      },
+      {
+        id: 'hist-mc-aau-2',
+        date: '10 Dec 2026',
+        summary: '10 Dec 2026 — Discovered from AAU & Mastercard Foundation programme records',
+      },
+    ],
   },
   {
     id: 'mastercard-partner-universities',
@@ -415,6 +478,19 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       fundingVerified: false,
       eligibilityConfirmed: false,
     },
+    changeHistory: [
+      {
+        id: 'hist-mc-partner-1',
+        date: '10 Dec 2026',
+        summary:
+          '10 Dec 2026 — Marked Verification pending (deadlines vary by partner university, usually Oct–Jan)',
+      },
+      {
+        id: 'hist-mc-partner-2',
+        date: '10 Dec 2026',
+        summary: '10 Dec 2026 — Discovered from Mastercard Foundation Scholars Program directory',
+      },
+    ],
   },
 ];
 

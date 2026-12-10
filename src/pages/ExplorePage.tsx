@@ -402,7 +402,7 @@ export function ExplorePage({
   );
 
   return (
-    <div className="pt-6 sm:pt-8 pb-20 space-y-6">
+    <div className="pt-6 sm:pt-8 pb-32 sm:pb-28 space-y-6">
       {/* Page header */}
       <div className="max-w-[760px]">
         <h1 className="font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27] leading-tight">

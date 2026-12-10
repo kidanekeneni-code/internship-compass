@@ -4,11 +4,16 @@ import { CompassLogo } from './CompassLogo';
 interface FooterProps {
   onNavigate: (page: PageRoute) => void;
   onOpenReportModal: () => void;
+  hasCompareBar?: boolean;
 }
 
-export function Footer({ onNavigate, onOpenReportModal }: FooterProps) {
+export function Footer({ onNavigate, onOpenReportModal, hasCompareBar = false }: FooterProps) {
   return (
-    <footer className="border-t border-[#E6E5DD] bg-white mt-16">
+    <footer
+      className={`border-t border-[#E6E5DD] bg-white mt-16 ${
+        hasCompareBar ? 'pb-28 sm:pb-20' : ''
+      }`}
+    >
       <div className="max-w-[1200px] mx-auto px-[18px] md:px-[40px] py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2">

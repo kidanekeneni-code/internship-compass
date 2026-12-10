@@ -1,12 +1,16 @@
 import {
   DemoUser,
+  DiscoveryCheckLog,
   IssueReport,
   Opportunity,
   OpportunityActivity,
+  ReviewQueueItem,
+  SourceRegistryItem,
   StudentProfile,
   TrackedApplication,
 } from '../types';
 import { INITIAL_OPPORTUNITIES } from '../data/opportunities';
+import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from '../data/adminWorkflowData';
 
 const KEYS = {
   opportunities: 'ic_opportunities_v1',
@@ -19,6 +23,9 @@ const KEYS = {
   compareIds: 'ic_compare_ids_v1',
   activity: 'ic_activity_v1',
   careerSkills: 'ic_career_skills_v1',
+  sources: 'ic_admin_sources_v1',
+  discoveryQueue: 'ic_discovery_queue_v1',
+  reviewQueue: 'ic_review_queue_v1',
 } as const;
 
 export const DEFAULT_PROFILE: StudentProfile = {
@@ -80,7 +87,23 @@ export function loadOpportunities(): Opportunity[] {
   if (!stored || !Array.isArray(stored) || stored.length === 0) {
     return INITIAL_OPPORTUNITIES;
   }
-  return stored;
+  return stored.map((item) => {
+    if (item.changeHistory && item.changeHistory.length > 0) return item;
+    const seeded = INITIAL_OPPORTUNITIES.find((init) => init.id === item.id);
+    if (seeded?.changeHistory) {
+      return { ...item, changeHistory: seeded.changeHistory };
+    }
+    return {
+      ...item,
+      changeHistory: [
+        {
+          id: `hist-${item.id}-init`,
+          date: item.discoveredDate || '10 Dec 2026',
+          summary: `${item.discoveredDate || '10 Dec 2026'} — Added to local directory (${item.verificationStatus})`,
+        },
+      ],
+    };
+  });
 }
 
 export function saveOpportunities(items: Opportunity[]): void {
@@ -126,7 +149,6 @@ export function loadProfile(): StudentProfile {
     nationality: stored.nationality || 'Ethiopian',
   };
 
-  // Backwards compatibility if user already had Phase 1 profile saved before hasSavedProfile existed
   if (stored.hasSavedProfile === undefined) {
     const hasLegacyData =
       Boolean(merged.university.trim()) ||
@@ -142,6 +164,15 @@ export function loadProfile(): StudentProfile {
 
 export function saveProfile(profile: StudentProfile): void {
   writeJson(KEYS.profile, profile);
+}
+
+export function clearProfileStorage(): StudentProfile {
+  try {
+    window.localStorage.removeItem(KEYS.profile);
+  } catch {
+    // Ignore
+  }
+  return DEFAULT_PROFILE;
 }
 
 export function loadDemoUser(): DemoUser | null {
@@ -190,6 +221,38 @@ export function loadCareerCheckedSkills(): string[] {
 
 export function saveCareerCheckedSkills(skills: string[]): void {
   writeJson(KEYS.careerSkills, skills);
+}
+
+export function loadSources(): SourceRegistryItem[] {
+  const stored = readJson<SourceRegistryItem[] | null>(KEYS.sources, null);
+  if (!stored || !Array.isArray(stored) || stored.length !== INITIAL_SOURCE_REGISTRY.length) {
+    return INITIAL_SOURCE_REGISTRY;
+  }
+  return stored;
+}
+
+export function saveSources(sources: SourceRegistryItem[]): void {
+  writeJson(KEYS.sources, sources);
+}
+
+export function loadDiscoveryQueue(): DiscoveryCheckLog[] {
+  return readJson<DiscoveryCheckLog[]>(KEYS.discoveryQueue, []);
+}
+
+export function saveDiscoveryQueue(logs: DiscoveryCheckLog[]): void {
+  writeJson(KEYS.discoveryQueue, logs);
+}
+
+export function loadReviewQueue(): ReviewQueueItem[] {
+  const stored = readJson<ReviewQueueItem[] | null>(KEYS.reviewQueue, null);
+  if (!stored || !Array.isArray(stored) || stored.length !== INITIAL_REVIEW_QUEUE.length) {
+    return INITIAL_REVIEW_QUEUE;
+  }
+  return stored;
+}
+
+export function saveReviewQueue(items: ReviewQueueItem[]): void {
+  writeJson(KEYS.reviewQueue, items);
 }
 
 export function calculateProfileCompletion(profile: StudentProfile): number {
