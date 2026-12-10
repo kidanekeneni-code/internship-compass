@@ -83,10 +83,10 @@ export function HomePage({
 
   return (
     <div className="space-y-16 pb-8">
-      {/* 1. Warm Editorial Hero Panel */}
+      {/* 1. Editorial Hero Split */}
       <section aria-labelledby="hero-headline" className="pt-6 sm:pt-10">
-        <div className="bg-[#E6EEE7] border border-[#E6E5DD] rounded-[18px] p-6 sm:p-10 md:p-12">
-          <div className="max-w-[760px]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+          <div className="lg:col-span-7 flex flex-col justify-center">
             <p className="text-[13px] font-heading font-semibold text-[#214C3A] tracking-wide">
               Find your direction. Discover your next opportunity.
             </p>
@@ -151,7 +151,7 @@ export function HomePage({
             </div>
 
             {/* Subtle warm terracotta editorial note — no fake numbers */}
-            <div className="mt-6 pt-5 border-t border-[#214C3A]/15 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-[#252B27]/80">
+            <div className="mt-6 pt-5 border-t border-[#E6E5DD] flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-[#252B27]/80">
               <span>Browse without an account</span>
               <span aria-hidden="true">·</span>
               <span>Every listing linked to its official website</span>
@@ -160,6 +160,18 @@ export function HomePage({
                 No unverified roles or invented deadlines
               </span>
             </div>
+          </div>
+
+          <div className="lg:col-span-5 flex">
+            <img
+              src="/hero-student-desk.webp"
+              alt="A university student preparing an application at her desk"
+              width={1920}
+              height={1280}
+              loading="lazy"
+              decoding="async"
+              className="w-full aspect-[3/2] lg:aspect-auto lg:h-full object-cover rounded-[18px] border border-[#E6E5DD]"
+            />
           </div>
         </div>
       </section>
@@ -354,56 +366,73 @@ export function HomePage({
 
       {/* 7. Trust & Transparency */}
       <section aria-labelledby="trust-heading">
-        <div className="bg-[#F6E9E2] border border-[#E6E5DD] rounded-[18px] p-6 sm:p-8 md:p-10">
-          <div className="max-w-[760px]">
-            <h2 id="trust-heading" className="font-heading text-[24px] font-bold text-[#252B27]">
-              Built on verification and honest boundaries
-            </h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-[#252B27]/85">
-              Students deserve reliable facts, not fabricated deadlines or padded listings. Here is
-              how every opportunity on Internship Compass is handled:
-            </p>
+        <div className="bg-[#F6E9E2] border border-[#E6E5DD] rounded-[18px] p-6 sm:p-8 md:p-10 space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 max-w-[760px]">
+              <h2 id="trust-heading" className="font-heading text-[24px] font-bold text-[#252B27]">
+                Built on verification and honest boundaries
+              </h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-[#252B27]/85">
+                Students deserve reliable facts, not fabricated deadlines or padded listings. Here
+                is how every opportunity on Internship Compass is handled:
+              </p>
+            </div>
 
-            <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-5">
-                <ExternalLink className="w-5 h-5 text-[#214C3A]" aria-hidden="true" />
-                <h3 className="mt-3 font-heading text-[16px] font-bold text-[#252B27]">
-                  Linked to original sources
-                </h3>
-                <p className="mt-1.5 text-[14px] text-[#737B74]">
-                  Every opportunity links directly to its official host website. Compass never
-                  collects or submits applications on your behalf.
-                </p>
-              </div>
+            <figure className="lg:col-span-5">
+              <img
+                src="/students-campus.webp"
+                alt="Two students studying together on campus"
+                width={1920}
+                height={1280}
+                loading="lazy"
+                decoding="async"
+                className="w-full aspect-[3/2] object-cover rounded-[18px] border border-[#E6E5DD]"
+              />
+              <figcaption className="mt-2.5 text-[13px] text-[#737B74]">
+                Students preparing together — find your direction, together.
+              </figcaption>
+            </figure>
+          </div>
 
-              <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-5">
-                <ShieldCheck className="w-5 h-5 text-[#214C3A]" aria-hidden="true" />
-                <h3 className="mt-3 font-heading text-[16px] font-bold text-[#252B27]">
-                  Verification visible
-                </h3>
-                <p className="mt-1.5 text-[14px] text-[#737B74]">
-                  Dates, verification status, and past/closed intakes are displayed clearly. If a
-                  deadline is unconfirmed, it is marked Verification pending.
-                </p>
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-5">
+              <ExternalLink className="w-5 h-5 text-[#214C3A]" aria-hidden="true" />
+              <h3 className="mt-3 font-heading text-[16px] font-bold text-[#252B27]">
+                Linked to original sources
+              </h3>
+              <p className="mt-1.5 text-[14px] text-[#737B74]">
+                Every opportunity links directly to its official host website. Compass never
+                collects or submits applications on your behalf.
+              </p>
+            </div>
 
-              <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-5">
-                <CheckCircle2 className="w-5 h-5 text-[#D47A58]" aria-hidden="true" />
-                <h3 className="mt-3 font-heading text-[16px] font-bold text-[#252B27]">
-                  Report incorrect info
-                </h3>
-                <p className="mt-1.5 text-[14px] text-[#737B74]">
-                  Spot a changed deadline or broken link? Flag it immediately so listings stay
-                  trustworthy for Ethiopian students.
-                </p>
-                <button
-                  type="button"
-                  onClick={onOpenReportModal}
-                  className="mt-3 inline-flex items-center text-[13px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[36px]"
-                >
-                  Report an issue
-                </button>
-              </div>
+            <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-5">
+              <ShieldCheck className="w-5 h-5 text-[#214C3A]" aria-hidden="true" />
+              <h3 className="mt-3 font-heading text-[16px] font-bold text-[#252B27]">
+                Verification visible
+              </h3>
+              <p className="mt-1.5 text-[14px] text-[#737B74]">
+                Dates, verification status, and past/closed intakes are displayed clearly. If a
+                deadline is unconfirmed, it is marked Verification pending.
+              </p>
+            </div>
+
+            <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-5">
+              <CheckCircle2 className="w-5 h-5 text-[#D47A58]" aria-hidden="true" />
+              <h3 className="mt-3 font-heading text-[16px] font-bold text-[#252B27]">
+                Report incorrect info
+              </h3>
+              <p className="mt-1.5 text-[14px] text-[#737B74]">
+                Spot a changed deadline or broken link? Flag it immediately so listings stay
+                trustworthy for Ethiopian students.
+              </p>
+              <button
+                type="button"
+                onClick={onOpenReportModal}
+                className="mt-3 inline-flex items-center text-[13px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[36px]"
+              >
+                Report an issue
+              </button>
             </div>
           </div>
         </div>

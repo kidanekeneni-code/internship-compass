@@ -20,6 +20,8 @@ Ethiopian university students first, with opportunities from Ethiopia and around
 - Demo local sign-in only (stored in localStorage, no real backend)
 - Browse without an account
 
+Phase 2 adds the home hero and campus photos.
+
 ## Real listings included (verified only — no invented deadlines or funding)
 
 - DAAD PhD Soil and Water Engineering, JKUAT Kenya — fully funded, deadline 21 December 2026 midnight CET (OPEN / Closing soon)
