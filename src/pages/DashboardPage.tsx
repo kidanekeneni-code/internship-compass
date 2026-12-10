@@ -1,0 +1,364 @@
+import { ArrowRight, Clock, Bookmark, Bell, UserCheck } from 'lucide-react';
+import {
+  DemoUser,
+  Opportunity,
+  PageRoute,
+  StudentProfile,
+  TrackedApplication,
+  TrackerStatus,
+} from '../types';
+import { computeDeadlineInfo, ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
+import { scoreOpportunityForProfile } from '../utils/filtering';
+import { calculateProfileCompletion } from '../utils/storage';
+import { OpportunityCard } from '../components/OpportunityCard';
+
+interface DashboardPageProps {
+  opportunities: Opportunity[];
+  savedIds: string[];
+  followedOrgIds: string[];
+  tracker: TrackedApplication[];
+  profile: StudentProfile;
+  demoUser: DemoUser | null;
+  onToggleSave: (id: string) => void;
+  onOpenDetail: (id: string) => void;
+  onNavigate: (page: PageRoute) => void;
+}
+
+const TRACKER_STAGES: TrackerStatus[] = [
+  'Saved',
+  'Preparing',
+  'Applied',
+  'Interview',
+  'Accepted',
+  'Rejected',
+];
+
+export function DashboardPage({
+  opportunities,
+  savedIds,
+  followedOrgIds,
+  tracker,
+  profile,
+  demoUser,
+  onToggleSave,
+  onOpenDetail,
+  onNavigate,
+}: DashboardPageProps) {
+  const visible = opportunities.filter(
+    (o) => o.adminStatus !== 'Draft' && o.adminStatus !== 'Rejected'
+  );
+
+  const displayName = demoUser?.name || profile.fullName || '';
+  const profilePct = calculateProfileCompletion(profile);
+
+  const recommended = [...visible]
+    .sort((a, b) => scoreOpportunityForProfile(b, profile, '') - scoreOpportunityForProfile(a, profile, ''))
+    .slice(0, 2);
+
+  const newDiscoveries = [...visible]
+    .sort((a, b) => b.discoveredDate.localeCompare(a.discoveredDate))
+    .slice(0, 2);
+
+  const upcomingDeadlines = visible
+    .map((opp) => ({ opp, dl: computeDeadlineInfo(opp) }))
+    .filter((item) => !item.dl.isClosed && !item.dl.isUnconfirmed)
+    .sort((a, b) => (a.dl.daysLeft ?? 999) - (b.dl.daysLeft ?? 999));
+
+  const savedOpportunities = visible.filter((o) => savedIds.includes(o.id));
+  const followedOrgs = ORGANISATIONS_TO_FOLLOW.filter((org) => followedOrgIds.includes(org.id));
+
+  const stageCounts = TRACKER_STAGES.reduce(
+    (acc, stage) => {
+      if (stage === 'Saved') {
+        const trackedSavedIds = new Set(
+          tracker.filter((t) => t.status === 'Saved').map((t) => t.opportunityId)
+        );
+        const combined = new Set([
+          ...trackedSavedIds,
+          ...savedIds.filter((id) => !tracker.some((t) => t.opportunityId === id)),
+        ]);
+        acc[stage] = combined.size;
+      } else {
+        acc[stage] = tracker.filter((t) => t.status === stage).length;
+      }
+      return acc;
+    },
+    {} as Record<TrackerStatus, number>
+  );
+
+  return (
+    <div className="pt-6 sm:pt-8 pb-12 space-y-10">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <p className="text-[13px] font-heading font-semibold text-[#214C3A]">
+            Local Student Workspace (Demo)
+          </p>
+          <h1 className="mt-1 font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27]">
+            {displayName ? `Welcome back, ${displayName}.` : 'Welcome back.'}
+          </h1>
+          <p className="mt-1.5 text-[15px] text-[#737B74]">
+            Your saved opportunities, deadline reminders, and application progress stored locally in
+            your browser.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('explore')}
+            className="min-h-[44px] px-4 py-2.5 rounded-[10px] bg-[#214C3A] hover:bg-[#193C2E] text-white font-heading text-[14px] font-semibold"
+          >
+            Explore Opportunities
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('tracker')}
+            className="min-h-[44px] px-4 py-2.5 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#F7F5EF] text-[#252B27] font-heading text-[14px] font-semibold"
+          >
+            Open Tracker
+          </button>
+        </div>
+      </div>
+
+      {/* Top Row: Profile Completion + Application Progress */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Profile Completion */}
+        <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-[18px] font-bold text-[#252B27]">
+                Profile completion
+              </h2>
+              <span className="font-heading text-[18px] font-bold text-[#214C3A] tabular-nums">
+                {profilePct}%
+              </span>
+            </div>
+            <div className="mt-3 h-2.5 w-full rounded-full bg-[#F7F5EF] overflow-hidden border border-[#E6E5DD]">
+              <div
+                className="h-full bg-[#214C3A] transition-all"
+                style={{ width: `${profilePct}%` }}
+              />
+            </div>
+            <p className="mt-3 text-[14px] text-[#737B74]">
+              {profilePct === 100
+                ? 'Your academic background, interests, and skills are complete.'
+                : 'Add your Ethiopian university, target degree, and skills to sharpen your recommendations.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className="mt-5 inline-flex items-center gap-2 min-h-[44px] text-[14px] font-heading font-semibold text-[#214C3A] hover:underline"
+          >
+            <UserCheck className="w-4 h-4" />
+            <span>{profilePct > 0 ? 'Edit your profile' : 'Complete your profile'}</span>
+          </button>
+        </section>
+
+        {/* Application Progress */}
+        <section className="lg:col-span-2 bg-white border border-[#E6E5DD] rounded-[14px] p-6">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 className="font-heading text-[18px] font-bold text-[#252B27]">
+              Application progress
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('tracker')}
+              className="text-[13px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[36px]"
+            >
+              Manage tracker
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+            {TRACKER_STAGES.map((stage) => (
+              <div
+                key={stage}
+                className="bg-[#F7F5EF] border border-[#E6E5DD] rounded-[10px] p-3.5 text-center"
+              >
+                <div className="font-heading text-[22px] font-extrabold text-[#252B27] tabular-nums">
+                  {stageCounts[stage]}
+                </div>
+                <div className="mt-1 text-[12px] font-medium text-[#737B74]">{stage}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Upcoming Deadlines + Saved Opportunities */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Upcoming Deadlines */}
+        <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6">
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#E6E5DD]">
+            <h2 className="font-heading text-[18px] font-bold text-[#252B27]">
+              Upcoming deadlines
+            </h2>
+            <span className="text-[12px] text-[#737B74]">From 10 Dec 2026</span>
+          </div>
+
+          {upcomingDeadlines.length > 0 ? (
+            <ul className="divide-y divide-[#E6E5DD]">
+              {upcomingDeadlines.map(({ opp, dl }) => (
+                <li key={opp.id} className="py-4 flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onOpenDetail(opp.id)}
+                      className="text-left font-heading text-[15px] font-bold text-[#252B27] hover:text-[#214C3A]"
+                    >
+                      {opp.title}
+                    </button>
+                    <p className="mt-0.5 text-[13px] text-[#737B74]">{opp.org}</p>
+                    <p className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#B7791F] tabular-nums">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>
+                        {dl.badgeText} · {opp.deadlineDisplay}
+                      </span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenDetail(opp.id)}
+                    className="min-h-[40px] px-3 py-1.5 rounded-[10px] border border-[#E6E5DD] text-[13px] font-heading font-semibold text-[#214C3A] hover:bg-[#E6EEE7] whitespace-nowrap shrink-0"
+                  >
+                    Open
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-6 text-[14px] text-[#737B74]">
+              No open confirmed deadlines in the catalogue right now.
+            </p>
+          )}
+        </section>
+
+        {/* Saved Opportunities & Followed Orgs */}
+        <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 space-y-6">
+          <div>
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E6E5DD]">
+              <h2 className="font-heading text-[18px] font-bold text-[#252B27]">
+                Saved opportunities ({savedOpportunities.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate('tracker')}
+                className="text-[13px] font-heading font-semibold text-[#214C3A] hover:underline"
+              >
+                View in tracker
+              </button>
+            </div>
+
+            {savedOpportunities.length > 0 ? (
+              <ul className="divide-y divide-[#E6E5DD]">
+                {savedOpportunities.map((opp) => (
+                  <li key={opp.id} className="py-3.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => onOpenDetail(opp.id)}
+                        className="text-left font-heading text-[15px] font-semibold text-[#252B27] hover:text-[#214C3A] block truncate max-w-full"
+                      >
+                        {opp.title}
+                      </button>
+                      <span className="text-[13px] text-[#737B74]">{opp.deadlineDisplay}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onToggleSave(opp.id)}
+                      className="min-h-[40px] px-3 rounded-[10px] bg-[#E6EEE7] text-[#214C3A] text-[13px] font-heading font-semibold inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Bookmark className="w-3.5 h-3.5 fill-[#214C3A]" />
+                      <span>Saved</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-4 text-[14px] text-[#737B74]">
+                You have not saved any opportunities yet. Tap Save on any listing while browsing.
+              </p>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-[#E6E5DD]">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <h3 className="font-heading text-[16px] font-bold text-[#252B27]">
+                Followed Ethiopian employers ({followedOrgs.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => onNavigate('internships')}
+                className="text-[13px] font-heading font-semibold text-[#214C3A] hover:underline"
+              >
+                Browse organisations
+              </button>
+            </div>
+            {followedOrgs.length > 0 ? (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {followedOrgs.map((org) => (
+                  <span
+                    key={org.id}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#F7F5EF] border border-[#E6E5DD] text-[13px] font-medium text-[#252B27]"
+                  >
+                    <Bell className="w-3.5 h-3.5 text-[#214C3A]" />
+                    <span>{org.name}</span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[14px] text-[#737B74]">
+                No organisations followed yet. Visit Internships to follow employers like Safaricom
+                Ethiopia or iCog Labs.
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Recommended for You */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-heading text-[22px] font-bold text-[#252B27]">Recommended for you</h2>
+          <button
+            type="button"
+            onClick={() => onNavigate('explore')}
+            className="inline-flex items-center gap-1 text-[14px] font-heading font-semibold text-[#214C3A] hover:underline"
+          >
+            <span>Explore all</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {recommended.map((opp) => (
+            <OpportunityCard
+              key={opp.id}
+              opportunity={opp}
+              isSaved={savedIds.includes(opp.id)}
+              onToggleSave={onToggleSave}
+              onOpenDetail={onOpenDetail}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* New Discoveries */}
+      <section className="space-y-4">
+        <h2 className="font-heading text-[22px] font-bold text-[#252B27]">New discoveries</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {newDiscoveries.map((opp) => (
+            <OpportunityCard
+              key={opp.id}
+              opportunity={opp}
+              isSaved={savedIds.includes(opp.id)}
+              onToggleSave={onToggleSave}
+              onOpenDetail={onOpenDetail}
+            />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,397 @@
+import {
+  ArrowLeft,
+  Bookmark,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  ExternalLink,
+  Flag,
+} from 'lucide-react';
+import { Opportunity, TrackerStatus } from '../types';
+import { computeDeadlineInfo, REFERENCE_DATE_LABEL } from '../data/opportunities';
+import { OpportunityCard } from '../components/OpportunityCard';
+
+interface OpportunityDetailPageProps {
+  opportunity: Opportunity;
+  allOpportunities: Opportunity[];
+  isSaved: boolean;
+  trackerStatus?: TrackerStatus;
+  savedIds: string[];
+  onBack: () => void;
+  onToggleSave: (id: string) => void;
+  onSetTrackerStatus: (id: string, status: TrackerStatus) => void;
+  onOpenDetail: (id: string) => void;
+  onReportIssue: (id: string) => void;
+}
+
+const TRACKER_STATUSES: TrackerStatus[] = [
+  'Saved',
+  'Preparing',
+  'Applied',
+  'Interview',
+  'Accepted',
+  'Rejected',
+];
+
+export function OpportunityDetailPage({
+  opportunity,
+  allOpportunities,
+  isSaved,
+  trackerStatus,
+  savedIds,
+  onBack,
+  onToggleSave,
+  onSetTrackerStatus,
+  onOpenDetail,
+  onReportIssue,
+}: OpportunityDetailPageProps) {
+  const deadline = computeDeadlineInfo(opportunity);
+
+  const related = allOpportunities
+    .filter(
+      (o) =>
+        o.id !== opportunity.id &&
+        o.adminStatus !== 'Draft' &&
+        o.adminStatus !== 'Rejected' &&
+        (o.category === opportunity.category ||
+          o.fields.some((f) => opportunity.fields.includes(f)))
+    )
+    .slice(0, 2);
+
+  const deadlinePanelStyles =
+    deadline.tone === 'danger'
+      ? 'bg-[#F6E9E2] border-[#C44D4D]/35 text-[#252B27]'
+      : deadline.tone === 'warning'
+        ? 'bg-[#F6E9E2] border-[#B7791F]/35 text-[#252B27]'
+        : deadline.tone === 'success'
+          ? 'bg-[#E6EEE7] border-[#287A52]/30 text-[#252B27]'
+          : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27]';
+
+  const applyButtonLabel = deadline.isClosed
+    ? 'View Official Website (Closed)'
+    : 'Apply on Official Website';
+
+  return (
+    <div className="pt-6 sm:pt-8 pb-28 lg:pb-12">
+      {/* Back navigation */}
+      <div className="mb-6">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-2 min-h-[44px] px-3 py-2 -ml-3 rounded-[10px] text-[14px] font-heading font-semibold text-[#214C3A] hover:bg-[#E6EEE7] transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to opportunities</span>
+        </button>
+      </div>
+
+      {/* Main layout: Reading width article + Action Sidebar */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 items-start">
+        {/* Reading Column (constrained max-w-[760px]) */}
+        <article className="max-w-[760px] space-y-8 min-w-0">
+          {/* Header block */}
+          <header className="bg-white border border-[#E6E5DD] rounded-[18px] p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#737B74]">
+              <span className="font-semibold text-[#214C3A]">{opportunity.category}</span>
+              <span aria-hidden="true">·</span>
+              <span>{opportunity.level}</span>
+              <span aria-hidden="true">·</span>
+              <span>{opportunity.location}</span>
+              <span aria-hidden="true">·</span>
+              <span>{opportunity.arrangement}</span>
+            </div>
+
+            <p className="mt-3 text-[15px] font-medium text-[#737B74]">{opportunity.org}</p>
+            <h1 className="mt-1 font-heading text-[26px] sm:text-[32px] font-extrabold leading-tight text-[#252B27]">
+              {opportunity.title}
+            </h1>
+
+            <div className="mt-4 pt-4 border-t border-[#E6E5DD] flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+              <span
+                className={`inline-flex items-center gap-1.5 font-medium ${
+                  opportunity.verificationStatus === 'Verified'
+                    ? 'text-[#287A52]'
+                    : 'text-[#B7791F]'
+                }`}
+              >
+                {opportunity.verificationStatus === 'Verified' ? (
+                  <CheckCircle2 className="w-4 h-4" />
+                ) : (
+                  <AlertCircle className="w-4 h-4" />
+                )}
+                <span>{opportunity.verificationStatus}</span>
+              </span>
+
+              <span className="text-[#737B74]">
+                Published: <strong className="font-medium text-[#252B27]">{opportunity.publishedDate}</strong>
+              </span>
+              <span className="text-[#737B74]">
+                Discovered: <strong className="font-medium text-[#252B27]">{opportunity.discoveredDate}</strong>
+              </span>
+              <span className="text-[#737B74]">
+                Last verified: <strong className="font-medium text-[#252B27]">{opportunity.lastVerifiedDate}</strong>
+              </span>
+            </div>
+
+            {/* Save & Tracker bar */}
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onToggleSave(opportunity.id)}
+                className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-[10px] border font-heading text-[14px] font-semibold transition-colors ${
+                  isSaved
+                    ? 'bg-[#E6EEE7] border-[#214C3A]/30 text-[#214C3A]'
+                    : 'bg-white border-[#E6E5DD] text-[#252B27] hover:bg-[#F7F5EF]'
+                }`}
+              >
+                <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-[#214C3A]' : ''}`} />
+                <span>{isSaved ? 'Saved' : 'Save Opportunity'}</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <label htmlFor="detail-tracker-status" className="text-[13px] text-[#737B74]">
+                  Tracker:
+                </label>
+                <select
+                  id="detail-tracker-status"
+                  value={trackerStatus || ''}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      onSetTrackerStatus(opportunity.id, e.target.value as TrackerStatus);
+                    }
+                  }}
+                  className="min-h-[44px] px-3 py-2 rounded-[10px] border border-[#E6E5DD] bg-[#F7F5EF] text-[14px] font-medium text-[#252B27]"
+                >
+                  <option value="" disabled>
+                    Add to tracker...
+                  </option>
+                  {TRACKER_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </header>
+
+          {/* Overview */}
+          <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 sm:p-7 space-y-4">
+            <h2 className="font-heading text-[20px] font-bold text-[#252B27]">Overview</h2>
+            <p className="text-[15px] leading-relaxed text-[#252B27]">{opportunity.description}</p>
+
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#E6E5DD] text-[14px]">
+              <div>
+                <dt className="text-[#737B74]">Country &amp; Location</dt>
+                <dd className="mt-0.5 font-medium text-[#252B27]">{opportunity.location}</dd>
+              </div>
+              <div>
+                <dt className="text-[#737B74]">Duration</dt>
+                <dd className="mt-0.5 font-medium text-[#252B27]">{opportunity.duration}</dd>
+              </div>
+              <div>
+                <dt className="text-[#737B74]">Fields</dt>
+                <dd className="mt-0.5 font-medium text-[#252B27]">
+                  {opportunity.fields.join(', ')}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#737B74]">Relevant Skills</dt>
+                <dd className="mt-0.5 font-medium text-[#252B27]">
+                  {opportunity.skills.join(', ')}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          {/* Eligibility & Funding */}
+          <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 sm:p-7 space-y-6">
+            <div>
+              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
+                Eligibility summary
+              </h2>
+              <p className="mt-2 text-[14px] font-medium text-[#214C3A]">
+                Eligible nationalities: {opportunity.eligibleNationalities}
+              </p>
+              <ul className="mt-3 space-y-2 list-disc pl-5 text-[15px] text-[#252B27]">
+                {opportunity.eligibilitySummary.map((item) => (
+                  <li key={item} className="leading-relaxed">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="pt-5 border-t border-[#E6E5DD]">
+              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">Funding coverage</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-[#252B27]">
+                {opportunity.funding}
+              </p>
+            </div>
+          </section>
+
+          {/* Required documents & Application steps */}
+          <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 sm:p-7 space-y-6">
+            <div>
+              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
+                Required documents
+              </h2>
+              <ul className="mt-3 space-y-2 list-disc pl-5 text-[15px] text-[#252B27]">
+                {opportunity.requiredDocuments.map((doc) => (
+                  <li key={doc} className="leading-relaxed">
+                    {doc}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="pt-5 border-t border-[#E6E5DD]">
+              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
+                How to apply
+              </h2>
+              <ol className="mt-3 space-y-3 list-decimal pl-5 text-[15px] text-[#252B27]">
+                {opportunity.applicationSteps.map((step) => (
+                  <li key={step} className="leading-relaxed pl-1">
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          {/* Official Source Section */}
+          <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 sm:p-7 space-y-4">
+            <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
+              Official source &amp; verification
+            </h2>
+            <p className="text-[14px] text-[#737B74]">
+              Internship Compass connects you directly to official host portals. Applications are
+              submitted on the host website — Compass never collects or submits your application.
+            </p>
+
+            <dl className="space-y-3 text-[14px] pt-2">
+              <div>
+                <dt className="text-[#737B74]">Official Application URL</dt>
+                <dd className="mt-0.5 break-all">
+                  <a
+                    href={opportunity.officialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#214C3A] font-medium hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>{opportunity.officialUrl}</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#737B74]">Original Source URL</dt>
+                <dd className="mt-0.5 break-all">
+                  <a
+                    href={opportunity.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#214C3A] font-medium hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>{opportunity.sourceUrl}</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#737B74]">Last Verification Date</dt>
+                <dd className="mt-0.5 font-medium text-[#252B27]">
+                  {opportunity.lastVerifiedDate} ({opportunity.verificationStatus})
+                </dd>
+              </div>
+            </dl>
+
+            <div className="pt-3 border-t border-[#E6E5DD]">
+              <button
+                type="button"
+                onClick={() => onReportIssue(opportunity.id)}
+                className="inline-flex items-center gap-2 min-h-[44px] text-[14px] font-heading font-semibold text-[#D47A58] hover:text-[#252B27]"
+              >
+                <Flag className="w-4 h-4" />
+                <span>Report incorrect info on this listing</span>
+              </button>
+            </div>
+          </section>
+        </article>
+
+        {/* Right Deadline & Apply Panel */}
+        <aside className="space-y-5 lg:sticky lg:top-20">
+          <div className={`border rounded-[18px] p-6 ${deadlinePanelStyles}`}>
+            <div className="flex items-center gap-2 font-heading text-[14px] font-bold">
+              <Clock className="w-4 h-4 shrink-0" />
+              <span className="tabular-nums">{deadline.badgeText}</span>
+            </div>
+
+            <h2 className="mt-3 font-heading text-[18px] font-bold text-[#252B27]">
+              Application deadline
+            </h2>
+            <p className="mt-1 text-[15px] font-medium text-[#252B27]">
+              {opportunity.deadlineDisplay}
+            </p>
+            <p className="mt-1 text-[13px] text-[#737B74] tabular-nums">
+              Computed from {REFERENCE_DATE_LABEL}: {deadline.detailText}
+            </p>
+
+            <a
+              href={opportunity.officialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 w-full min-h-[48px] px-5 py-3 rounded-[10px] bg-[#214C3A] hover:bg-[#193C2E] text-white font-heading font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>{applyButtonLabel}</span>
+              <ExternalLink className="w-4 h-4" />
+            </a>
+
+            <p className="mt-3 text-[12px] text-[#737B74] leading-relaxed">
+              Opens the official host website in a new tab. Compass does not submit applications.
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      {/* Related Opportunities */}
+      {related.length > 0 && (
+        <section aria-labelledby="related-heading" className="mt-14 pt-8 border-t border-[#E6E5DD]">
+          <h2 id="related-heading" className="font-heading text-[22px] font-bold text-[#252B27] mb-5">
+            Related opportunities
+          </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {related.map((opp) => (
+              <OpportunityCard
+                key={opp.id}
+                opportunity={opp}
+                isSaved={savedIds.includes(opp.id)}
+                onToggleSave={onToggleSave}
+                onOpenDetail={onOpenDetail}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Mobile Sticky Bottom Apply Bar (compact, never covers content thanks to pb-28) */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#E6E5DD] px-[18px] py-2.5 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[12px] font-heading font-bold text-[#252B27] truncate tabular-nums">
+            {deadline.badgeText}
+          </p>
+          <p className="text-[11px] text-[#737B74] truncate">{opportunity.deadlineDisplay}</p>
+        </div>
+        <a
+          href={opportunity.officialUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#214C3A] text-white font-heading font-semibold text-[13px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        >
+          <span>{deadline.isClosed ? 'Official Site' : 'Apply on Official Website'}</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      </div>
+    </div>
+  );
+}

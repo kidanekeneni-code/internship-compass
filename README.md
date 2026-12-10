@@ -1,11 +1,49 @@
-<div align="center">
+# Internship Compass
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Find your direction. Discover your next opportunity.**
 
-  <h1>Built with AI Studio</h2>
+Internship Compass is a student opportunity intelligence platform for Ethiopian university students. Discover real, verified internships and global scholarships, check eligibility, track applications, and apply through official links.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+Built with React, TypeScript and Tailwind in Google AI Studio with Gemini.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Who it is for
 
-</div>
+Ethiopian university students first, with opportunities from Ethiopia and around the world.
+
+## Phase 1 features (working foundation)
+
+- Home page with search, categories, latest discoveries, career exploration and trust/transparency information
+- Explore / Search with filters (location, type, remote/hybrid/on-site, funding, experience, level, field, deadline, verification), sorting, removable filter chips and an empty state
+- Opportunity detail pages with deadline, eligibility, funding, required documents, numbered application steps and official source links
+- Scholarships and Internships filtered views
+- Student dashboard, application tracker (Saved / Preparing / Applied / Interview / Accepted / Rejected), profile onboarding (skippable), and a demo local admin (create / edit / verify / publish / close)
+- Demo local sign-in only (stored in localStorage, no real backend)
+- Browse without an account
+
+## Real listings included (verified only — no invented deadlines or funding)
+
+- DAAD PhD Soil and Water Engineering, JKUAT Kenya — fully funded, deadline 21 December 2026 midnight CET (OPEN / Closing soon)
+- Sciences Po Mastercard Foundation Scholars Program, Ethiopia Pathway, Master's 2027 — deadline 14 December 2026 (OPEN / Closing soon)
+- Chevening Scholarship 2027/28 — shown as CLOSED / historical (deadline was 6 October 2026)
+- DAAD MSc Environmental Health, Jimma University, Sept 2027 intake — shown as CLOSED / historical (deadline was 12 November 2026)
+- Mastercard Foundation Scholars Program, Addis Ababa University — no confirmed deadline, check official website
+- Mastercard Foundation Scholars Program, general partner universities — deadline varies by university
+- Organisations to follow (no verified open internship right now): Safaricom Ethiopia, Ethio Telecom, iCog Labs, Gebeya, Kifiya, Commercial Bank of Ethiopia, Ethiopian Airlines, GIZ Ethiopia
+
+If a detail is not known, the app shows "Check official site" and marks verification pending.
+
+## How to run locally
+
+```bash
+npm install
+npm run dev
+```
+
+## Deployment status
+
+NOT deployed. There is no live site yet. The app lives in Google AI Studio: https://aistudio.google.com/apps/d380e204-bb31-4cd2-a2d8-34a05af799a4
+
+## Notes
+
+- No secrets, API keys or passwords are in this repository. `.env.example` contains placeholders only.
+- Data is stored locally in the browser (localStorage) in this Phase 1 demo build.

@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import { DemoUser, PageRoute } from '../types';
+import { CompassLogo } from './CompassLogo';
+
+interface HeaderProps {
+  currentPage: PageRoute;
+  onNavigate: (page: PageRoute) => void;
+  demoUser: DemoUser | null;
+  savedCount: number;
+}
+
+export function Header({ currentPage, onNavigate, demoUser, savedCount }: HeaderProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navItems: { page: PageRoute; label: string }[] = [
+    { page: 'explore', label: 'Explore' },
+    { page: 'scholarships', label: 'Scholarships' },
+    { page: 'internships', label: 'Internships' },
+    { page: 'tracker', label: savedCount > 0 ? `Tracker (${savedCount})` : 'Tracker' },
+    { page: 'dashboard', label: 'Dashboard' },
+  ];
+
+  const handleNav = (page: PageRoute) => {
+    setMobileMenuOpen(false);
+    onNavigate(page);
+  };
+
+  return (
+    <header className="sticky top-0 z-40 bg-[#F7F5EF]/95 backdrop-blur-sm border-b border-[#E6E5DD]">
+      <div className="max-w-[1200px] mx-auto px-[18px] md:px-[40px] h-16 flex items-center justify-between gap-8">
+        {/* Zone 1: Brand wordmark */}
+        <button
+          type="button"
+          onClick={() => handleNav('home')}
+          className="flex items-center text-left min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#214C3A] rounded-[10px]"
+          aria-label="Internship Compass Home"
+        >
+          <CompassLogo />
+        </button>
+
+        {/* Zone 2: Concise single-line nav links */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden lg:flex items-center gap-6 text-[14px] font-heading font-semibold"
+        >
+          {navItems.map((item) => {
+            const isActive = currentPage === item.page;
+            return (
+              <button
+                key={item.page}
+                type="button"
+                onClick={() => handleNav(item.page)}
+                className={`whitespace-nowrap shrink-0 py-2 border-b-2 transition-colors min-h-[44px] ${
+                  isActive
+                    ? 'text-[#214C3A] border-[#214C3A]'
+                    : 'text-[#737B74] border-transparent hover:text-[#252B27]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Single primary action on desktop + mobile menu trigger */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleNav(demoUser ? 'profile' : 'login')}
+            className="hidden lg:inline-flex items-center justify-center px-4 py-2.5 min-h-[44px] rounded-[10px] bg-[#214C3A] hover:bg-[#193C2E] text-white font-heading text-[14px] font-semibold whitespace-nowrap shrink-0 transition-colors"
+          >
+            {demoUser ? 'My Profile' : 'Sign In'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="lg:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[10px] border border-[#E6E5DD] bg-white text-[#252B27]"
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile navigation drawer */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-t border-[#E6E5DD] bg-white">
+          <nav
+            aria-label="Mobile navigation"
+            className="max-w-[1200px] mx-auto px-[18px] py-4 flex flex-col gap-1"
+          >
+            {navItems.map((item) => {
+              const isActive = currentPage === item.page;
+              return (
+                <button
+                  key={item.page}
+                  type="button"
+                  onClick={() => handleNav(item.page)}
+                  className={`w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-[#E6EEE7] text-[#214C3A]'
+                      : 'text-[#252B27] hover:bg-[#F7F5EF]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+            <div className="my-2 border-t border-[#E6E5DD]" />
+            <button
+              type="button"
+              onClick={() => handleNav('profile')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              Profile &amp; Preferences
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('admin')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              Admin Workspace (Demo)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav(demoUser ? 'dashboard' : 'login')}
+              className="mt-2 w-full text-center px-4 py-3 min-h-[44px] rounded-[10px] bg-[#214C3A] text-white font-heading text-[15px] font-semibold"
+            >
+              {demoUser ? `Signed in: ${demoUser.name}` : 'Demo Sign In / Register'}
+            </button>
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+}

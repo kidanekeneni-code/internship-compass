@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+
+  --color-forest: #214C3A;
+  --color-forest-hover: #193C2E;
+  --color-cream: #F7F5EF;
+  --color-ink: #252B27;
+  --color-muted: #737B74;
+  --color-sage: #E6EEE7;
+  --color-terracotta: #D47A58;
+  --color-pale-terracotta: #F6E9E2;
+  --color-border-warm: #E6E5DD;
+
+  --color-success: #287A52;
+  --color-warning: #B7791F;
+  --color-danger: #C44D4D;
+  --color-info: #47749A;
+}
+
+@layer base {
+  html {
+    background-color: #F7F5EF;
+    color: #252B27;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: #F7F5EF;
+    color: #252B27;
+    margin: 0;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Manrope", system-ui, -apple-system, sans-serif;
+    text-wrap: balance;
+  }
+}
+
+.font-heading {
+  font-family: "Manrope", system-ui, -apple-system, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
