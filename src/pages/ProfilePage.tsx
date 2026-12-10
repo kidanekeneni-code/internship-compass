@@ -38,36 +38,65 @@ const SUGGESTED_SKILLS = [
   'Leadership',
 ];
 
+const SUGGESTED_TECH = [
+  'React',
+  'Node.js',
+  'SQL / PostgreSQL',
+  'Docker',
+  'Linux',
+  'Git',
+  'TensorFlow / PyTorch',
+  'Excel / Financial Tools',
+];
+
+const PREFERRED_COUNTRIES = [
+  'Ethiopia',
+  'Kenya',
+  'France',
+  'United Kingdom',
+  'Germany',
+  'Canada',
+  'USA',
+  'Remote / Any',
+];
+
+const ORG_TYPES = ['Startup', 'Large company', 'NGO', 'Government'];
+
 const STEPS = [
   { id: 0, title: 'Academic background' },
-  { id: 1, title: 'Interests' },
+  { id: 1, title: 'Interests & skills' },
   { id: 2, title: 'Internship preferences' },
   { id: 3, title: 'Scholarship preferences' },
-  { id: 4, title: 'Skills' },
 ];
 
 export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageProps) {
-  const [draft, setDraft] = useState<StudentProfile>(profile);
+  const [draft, setDraft] = useState<StudentProfile>({
+    ...profile,
+    nationality: profile.nationality || 'Ethiopian',
+  });
   const [step, setStep] = useState(0);
   const [customSkill, setCustomSkill] = useState('');
+  const [customTech, setCustomTech] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
 
   const completion = calculateProfileCompletion(draft);
 
+  const persist = (updated: StudentProfile) => {
+    const withFlag: StudentProfile = { ...updated, hasSavedProfile: true };
+    setDraft(withFlag);
+    onSaveProfile(withFlag);
+  };
+
   const toggleArrayValue = (key: keyof StudentProfile, value: string) => {
-    const current = draft[key] as string[];
+    const current = (draft[key] as string[]) || [];
     const next = current.includes(value)
       ? current.filter((v) => v !== value)
       : [...current, value];
-    const updated = { ...draft, [key]: next };
-    setDraft(updated);
-    onSaveProfile(updated);
+    persist({ ...draft, [key]: next });
   };
 
   const updateField = <K extends keyof StudentProfile>(key: K, value: StudentProfile[K]) => {
-    const updated = { ...draft, [key]: value };
-    setDraft(updated);
-    onSaveProfile(updated);
+    persist({ ...draft, [key]: value });
   };
 
   const addSkill = (e: React.FormEvent) => {
@@ -80,21 +109,32 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
     setCustomSkill('');
   };
 
+  const addTech = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = customTech.trim();
+    if (!cleaned) return;
+    if (!draft.preferredTechnologies.includes(cleaned)) {
+      updateField('preferredTechnologies', [...draft.preferredTechnologies, cleaned]);
+    }
+    setCustomTech('');
+  };
+
   const handleSaveFinish = () => {
-    onSaveProfile(draft);
+    persist(draft);
     setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 3000);
+    window.setTimeout(() => setSavedNotice(false), 3500);
   };
 
   return (
-    <div className="pt-6 sm:pt-8 pb-12 max-w-[760px] mx-auto space-y-6">
+    <div className="pt-6 sm:pt-8 pb-16 max-w-[820px] mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-heading text-[28px] sm:text-[32px] font-extrabold text-[#252B27]">
-            Your student profile
+            Your student profile &amp; preferences
           </h1>
           <p className="mt-1 text-[15px] text-[#737B74]">
-            Optional and stored locally in your browser. Skip any step and keep browsing anytime.
+            Saved locally in your browser and editable any time. Skip any step and keep browsing
+            freely.
           </p>
         </div>
 
@@ -107,7 +147,7 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
         </button>
       </div>
 
-      {/* Completion bar */}
+      {/* Completion bar + step tabs */}
       <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-5">
         <div className="flex items-center justify-between text-[14px] font-heading font-bold">
           <span className="text-[#252B27]">Profile completion</span>
@@ -117,14 +157,13 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
           <div className="h-full bg-[#214C3A] transition-all" style={{ width: `${completion}%` }} />
         </div>
 
-        {/* Step selector tabs */}
         <div className="mt-4 flex flex-wrap gap-2">
           {STEPS.map((s) => (
             <button
               key={s.id}
               type="button"
               onClick={() => setStep(s.id)}
-              className={`min-h-[40px] px-3 py-1.5 rounded-[10px] font-heading text-[13px] font-semibold transition-colors ${
+              className={`min-h-[40px] px-3.5 py-1.5 rounded-[10px] font-heading text-[13px] font-semibold transition-colors ${
                 step === s.id
                   ? 'bg-[#214C3A] text-white'
                   : 'bg-[#F7F5EF] text-[#252B27] hover:bg-[#E6EEE7]'
@@ -137,7 +176,8 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
       </div>
 
       {/* Step Content */}
-      <div className="bg-white border border-[#E6E5DD] rounded-[18px] p-6 sm:p-8 space-y-5">
+      <div className="bg-white border border-[#E6E5DD] rounded-[18px] p-6 sm:p-8 space-y-6">
+        {/* Step 1: Academic Background */}
         {step === 0 && (
           <div className="space-y-4">
             <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
@@ -178,8 +218,42 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
               </div>
 
               <div>
+                <label htmlFor="prof-dept" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Department
+                </label>
+                <input
+                  id="prof-dept"
+                  type="text"
+                  value={draft.department}
+                  onChange={(e) => updateField('department', e.target.value)}
+                  placeholder="e.g. Computer Science, Civil Engineering"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prof-year" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Academic year
+                </label>
+                <select
+                  id="prof-year"
+                  value={draft.academicYear}
+                  onChange={(e) => updateField('academicYear', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Select academic year...</option>
+                  <option value="Year 1">Year 1</option>
+                  <option value="Year 2">Year 2</option>
+                  <option value="Year 3">Year 3</option>
+                  <option value="Year 4">Year 4</option>
+                  <option value="Year 5">Year 5</option>
+                  <option value="Graduated">Graduated</option>
+                </select>
+              </div>
+
+              <div>
                 <label htmlFor="prof-level" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
-                  Current study level
+                  Study level
                 </label>
                 <select
                   id="prof-level"
@@ -187,24 +261,25 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
                   onChange={(e) => updateField('currentLevel', e.target.value)}
                   className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
                 >
-                  <option value="">Select level...</option>
+                  <option value="">Select study level...</option>
                   <option value="Undergraduate">Undergraduate</option>
                   <option value="Recent Bachelor's Graduate">Recent Bachelor's Graduate</option>
                   <option value="Master's Student">Master's Student</option>
                   <option value="Master's Graduate">Master's Graduate</option>
+                  <option value="PhD Candidate">PhD Candidate</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="prof-grad" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
-                  Expected or actual graduation year
+                <label htmlFor="prof-spec" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Specialisation
                 </label>
                 <input
-                  id="prof-grad"
+                  id="prof-spec"
                   type="text"
-                  value={draft.graduationYear}
-                  onChange={(e) => updateField('graduationYear', e.target.value)}
-                  placeholder="e.g. 2027"
+                  value={draft.specialisation}
+                  onChange={(e) => updateField('specialisation', e.target.value)}
+                  placeholder="e.g. Water Resources, AI Systems, Public Health"
                   className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
                 />
               </div>
@@ -212,55 +287,117 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
 
             <div>
               <label htmlFor="prof-field" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
-                Field of study
+                Primary academic field of study
               </label>
               <input
                 id="prof-field"
                 type="text"
                 value={draft.fieldOfStudy}
                 onChange={(e) => updateField('fieldOfStudy', e.target.value)}
-                placeholder="e.g. Computer Science, Civil Engineering, Environmental Health"
+                placeholder="e.g. Software Engineering, Environmental Health, Soil and Water Engineering"
                 className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
               />
             </div>
           </div>
         )}
 
+        {/* Step 2: Career Interests & Skills */}
         {step === 1 && (
-          <div className="space-y-4">
-            <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
-              2. Fields of interest
-            </h2>
-            <p className="text-[14px] text-[#737B74]">
-              Choose disciplines you want highlighted in your recommendations.
-            </p>
-            <div className="flex flex-wrap gap-2.5">
-              {[
-                ...CAREER_FIELDS.map((c) => c.title),
-                'Public Policy',
-                'Environmental Health',
-                'Agriculture',
-              ].map((field) => {
-                const selected = draft.interests.includes(field);
-                return (
-                  <button
-                    key={field}
-                    type="button"
-                    onClick={() => toggleArrayValue('interests', field)}
-                    className={`min-h-[44px] px-4 py-2 rounded-[10px] border font-heading text-[14px] font-semibold transition-colors ${
-                      selected
-                        ? 'bg-[#214C3A] border-[#214C3A] text-white'
-                        : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27] hover:bg-[#E6EEE7]'
-                    }`}
-                  >
-                    {field}
-                  </button>
-                );
-              })}
+          <div className="space-y-6">
+            <div>
+              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
+                2. Career interests &amp; skills you have
+              </h2>
+              <p className="mt-1 text-[14px] text-[#737B74]">
+                Used directly in the matching engine (20% career interests, 15% skills).
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[14px] font-medium text-[#252B27] mb-2">Career interests</p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  ...CAREER_FIELDS.map((c) => c.title),
+                  'Public Policy',
+                  'Environmental Health',
+                  'Agriculture',
+                ].map((field) => {
+                  const selected = draft.interests.includes(field);
+                  return (
+                    <button
+                      key={field}
+                      type="button"
+                      onClick={() => toggleArrayValue('interests', field)}
+                      className={`min-h-[42px] px-3.5 py-2 rounded-[10px] border font-heading text-[13px] font-semibold transition-colors ${
+                        selected
+                          ? 'bg-[#214C3A] border-[#214C3A] text-white'
+                          : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27] hover:bg-[#E6EEE7]'
+                      }`}
+                    >
+                      {field}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-[#E6E5DD] space-y-3">
+              <p className="text-[14px] font-medium text-[#252B27]">Skills you have</p>
+              <div className="flex flex-wrap gap-2">
+                {SUGGESTED_SKILLS.map((skill) => {
+                  const selected = draft.skills.includes(skill);
+                  return (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => toggleArrayValue('skills', skill)}
+                      className={`min-h-[40px] px-3 py-1.5 rounded-[10px] border text-[13px] font-medium ${
+                        selected
+                          ? 'bg-[#214C3A] border-[#214C3A] text-white'
+                          : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27]'
+                      }`}
+                    >
+                      {skill}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <form onSubmit={addSkill} className="flex gap-2">
+                <input
+                  type="text"
+                  value={customSkill}
+                  onChange={(e) => setCustomSkill(e.target.value)}
+                  placeholder="Add another skill (e.g. Hydrology, GIS, SQL)..."
+                  className="flex-1 min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#E6EEE7] text-[#214C3A] font-heading text-[14px] font-semibold"
+                >
+                  Add
+                </button>
+              </form>
+
+              {draft.skills.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {draft.skills.map((skill) => (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => toggleArrayValue('skills', skill)}
+                      className="min-h-[36px] px-3 py-1 rounded-[10px] bg-[#E6EEE7] text-[#214C3A] text-[13px] font-medium"
+                    >
+                      {skill} ×
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
 
+        {/* Step 3: Full Internship Preferences */}
         {step === 2 && (
           <div className="space-y-5">
             <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
@@ -268,26 +405,180 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
             </h2>
 
             <div>
-              <p className="text-[14px] font-medium text-[#252B27] mb-2">Preferred work mode</p>
-              <div className="flex flex-wrap gap-2.5">
-                {['On-site (Ethiopia)', 'Hybrid', 'Remote', 'Open to any'].map((mode) => {
-                  const selected = draft.internshipArrangement === mode;
+              <p className="text-[14px] font-medium text-[#252B27] mb-2">Preferred countries</p>
+              <div className="flex flex-wrap gap-2">
+                {PREFERRED_COUNTRIES.map((country) => {
+                  const selected = draft.preferredCountries.includes(country);
                   return (
                     <button
-                      key={mode}
+                      key={country}
                       type="button"
-                      onClick={() => updateField('internshipArrangement', mode)}
-                      className={`min-h-[44px] px-4 py-2 rounded-[10px] border font-heading text-[14px] font-semibold ${
+                      onClick={() => toggleArrayValue('preferredCountries', country)}
+                      className={`min-h-[40px] px-3 py-1.5 rounded-[10px] border text-[13px] font-medium ${
                         selected
                           ? 'bg-[#214C3A] border-[#214C3A] text-white'
                           : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27]'
                       }`}
                     >
-                      {mode}
+                      {country}
                     </button>
                   );
                 })}
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="int-arr" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Remote / Hybrid / On-site
+                </label>
+                <select
+                  id="int-arr"
+                  value={draft.internshipArrangement}
+                  onChange={(e) => updateField('internshipArrangement', e.target.value)}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Any arrangement</option>
+                  <option value="On-site">On-site</option>
+                  <option value="Hybrid">Hybrid</option>
+                  <option value="Remote">Remote</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="int-paid" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Paid / Unpaid / Either
+                </label>
+                <select
+                  id="int-paid"
+                  value={draft.paidPreference}
+                  onChange={(e) =>
+                    updateField('paidPreference', e.target.value as StudentProfile['paidPreference'])
+                  }
+                  className="w-full min-h-[44px] px-3 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Select preference...</option>
+                  <option value="paid">Paid only</option>
+                  <option value="unpaid">Unpaid acceptable</option>
+                  <option value="either">Either paid or unpaid</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="int-dur" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Preferred duration
+                </label>
+                <select
+                  id="int-dur"
+                  value={draft.internshipDuration}
+                  onChange={(e) => updateField('internshipDuration', e.target.value)}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Any duration</option>
+                  <option value="1-3 months">1–3 months (summer / semester break)</option>
+                  <option value="3-6 months">3–6 months</option>
+                  <option value="6-12 months">6–12 months (graduate trainee)</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="int-commit" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Full-time / Part-time
+                </label>
+                <select
+                  id="int-commit"
+                  value={draft.commitmentType}
+                  onChange={(e) =>
+                    updateField('commitmentType', e.target.value as StudentProfile['commitmentType'])
+                  }
+                  className="w-full min-h-[44px] px-3 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Select commitment...</option>
+                  <option value="full-time">Full-time</option>
+                  <option value="part-time">Part-time (during semester)</option>
+                  <option value="either">Either full-time or part-time</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="int-tier" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Experience level
+                </label>
+                <select
+                  id="int-tier"
+                  value={draft.experienceTier}
+                  onChange={(e) =>
+                    updateField('experienceTier', e.target.value as StudentProfile['experienceTier'])
+                  }
+                  className="w-full min-h-[44px] px-3 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Select level...</option>
+                  <option value="beginner-friendly">Beginner-friendly</option>
+                  <option value="advanced">Advanced / Experienced</option>
+                  <option value="either">Either</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[14px] font-medium text-[#252B27] mb-2">Organisation type</p>
+              <div className="flex flex-wrap gap-2">
+                {ORG_TYPES.map((t) => {
+                  const selected = draft.organisationTypes.includes(t);
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => toggleArrayValue('organisationTypes', t)}
+                      className={`min-h-[40px] px-3.5 py-1.5 rounded-[10px] border text-[13px] font-medium ${
+                        selected
+                          ? 'bg-[#214C3A] border-[#214C3A] text-white'
+                          : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27]'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-[14px] font-medium text-[#252B27]">Preferred technologies</p>
+              <div className="flex flex-wrap gap-2">
+                {SUGGESTED_TECH.map((tech) => {
+                  const selected = draft.preferredTechnologies.includes(tech);
+                  return (
+                    <button
+                      key={tech}
+                      type="button"
+                      onClick={() => toggleArrayValue('preferredTechnologies', tech)}
+                      className={`min-h-[38px] px-3 py-1.5 rounded-[10px] border text-[13px] font-medium ${
+                        selected
+                          ? 'bg-[#E6EEE7] border-[#214C3A] text-[#214C3A]'
+                          : 'bg-white border-[#E6E5DD] text-[#252B27]'
+                      }`}
+                    >
+                      {tech}
+                    </button>
+                  );
+                })}
+              </div>
+              <form onSubmit={addTech} className="flex gap-2">
+                <input
+                  type="text"
+                  value={customTech}
+                  onChange={(e) => setCustomTech(e.target.value)}
+                  placeholder="Add technology or tool (e.g. Kubernetes, AutoCAD)..."
+                  className="flex-1 min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#E6EEE7] text-[#214C3A] font-heading text-[14px] font-semibold"
+                >
+                  Add
+                </button>
+              </form>
             </div>
 
             <div>
@@ -302,7 +593,7 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
                       key={org.id}
                       type="button"
                       onClick={() => toggleArrayValue('targetOrganisations', org.name)}
-                      className={`min-h-[42px] px-3.5 py-2 rounded-[10px] border text-[13px] font-medium ${
+                      className={`min-h-[40px] px-3 py-1.5 rounded-[10px] border text-[13px] font-medium ${
                         selected
                           ? 'bg-[#E6EEE7] border-[#214C3A] text-[#214C3A]'
                           : 'bg-white border-[#E6E5DD] text-[#252B27]'
@@ -317,14 +608,189 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
           </div>
         )}
 
+        {/* Step 4: Full Scholarship Preferences */}
         {step === 3 && (
           <div className="space-y-5">
             <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
               4. Scholarship preferences
             </h2>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="sch-nat" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Nationality (default Ethiopian)
+                </label>
+                <select
+                  id="sch-nat"
+                  value={draft.nationality}
+                  onChange={(e) => updateField('nationality', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="Ethiopian">Ethiopian</option>
+                  <option value="Sub-Saharan African (Other)">Sub-Saharan African (Other)</option>
+                  <option value="Other (Non-African)">Other (Non-African)</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sch-field" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Academic field for scholarship
+                </label>
+                <input
+                  id="sch-field"
+                  type="text"
+                  value={draft.scholarshipField}
+                  onChange={(e) => updateField('scholarshipField', e.target.value)}
+                  placeholder="e.g. Public Policy, Soil & Water Engineering"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sch-spec" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Scholarship specialisation
+                </label>
+                <input
+                  id="sch-spec"
+                  type="text"
+                  value={draft.scholarshipSpecialisation}
+                  onChange={(e) => updateField('scholarshipSpecialisation', e.target.value)}
+                  placeholder="e.g. Hydrology, Environmental Health"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sch-funding" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Funding preference
+                </label>
+                <select
+                  id="sch-funding"
+                  value={draft.fundingPreference}
+                  onChange={(e) =>
+                    updateField(
+                      'fundingPreference',
+                      e.target.value as StudentProfile['fundingPreference']
+                    )
+                  }
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Select funding preference...</option>
+                  <option value="fully_funded">Fully funded</option>
+                  <option value="partially_funded">Partially funded</option>
+                  <option value="tuition_waiver">Tuition waiver</option>
+                  <option value="any">Any funding</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sch-env" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Study environment
+                </label>
+                <select
+                  id="sch-env"
+                  value={draft.studyEnvironment}
+                  onChange={(e) => updateField('studyEnvironment', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Any environment</option>
+                  <option value="On-campus research university">On-campus research university</option>
+                  <option value="Applied / practical programme">Applied / practical programme</option>
+                  <option value="Online or blended">Online or blended</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sch-gpa" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  GPA (if relevant, e.g. 3.65 / 4.0)
+                </label>
+                <input
+                  id="sch-gpa"
+                  type="text"
+                  value={draft.gpa}
+                  onChange={(e) => updateField('gpa', e.target.value)}
+                  placeholder="Optional"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sch-lang" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Language qualifications
+                </label>
+                <input
+                  id="sch-lang"
+                  type="text"
+                  value={draft.languageQualifications}
+                  onChange={(e) => updateField('languageQualifications', e.target.value)}
+                  placeholder="e.g. English medium instruction, IELTS, French B2"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sch-reloc" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Willingness to relocate
+                </label>
+                <select
+                  id="sch-reloc"
+                  value={draft.willingToRelocate}
+                  onChange={(e) =>
+                    updateField(
+                      'willingToRelocate',
+                      e.target.value as StudentProfile['willingToRelocate']
+                    )
+                  }
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Select...</option>
+                  <option value="yes">Yes, open to studying abroad</option>
+                  <option value="no">Prefer studying inside Ethiopia</option>
+                  <option value="depends">Depends on funding</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sch-dur" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Preferred duration
+                </label>
+                <select
+                  id="sch-dur"
+                  value={draft.scholarshipDuration}
+                  onChange={(e) => updateField('scholarshipDuration', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Any duration</option>
+                  <option value="1 year">1 year</option>
+                  <option value="2 years">2 years</option>
+                  <option value="3-4+ years (PhD / Undergrad)">3–4+ years (PhD / Undergrad)</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sch-fee" className="block text-[14px] font-medium text-[#252B27] mb-1.5">
+                  Application-fee preference
+                </label>
+                <select
+                  id="sch-fee"
+                  value={draft.applicationFeePreference}
+                  onChange={(e) =>
+                    updateField(
+                      'applicationFeePreference',
+                      e.target.value as StudentProfile['applicationFeePreference']
+                    )
+                  }
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                >
+                  <option value="">Any</option>
+                  <option value="no_fee_only">No application fee / waiver only</option>
+                  <option value="any">Application fee acceptable</option>
+                </select>
+              </div>
+            </div>
+
             <div>
-              <p className="text-[14px] font-medium text-[#252B27] mb-2">Target degree level</p>
+              <p className="text-[14px] font-medium text-[#252B27] mb-2">Target study level</p>
               <div className="flex flex-wrap gap-2.5">
                 {['Undergraduate', "Master's", 'PhD'].map((lvl) => {
                   const selected = draft.scholarshipLevels.includes(lvl);
@@ -347,92 +813,42 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
             </div>
 
             <div>
-              <p className="text-[14px] font-medium text-[#252B27] mb-2">Preferred study regions</p>
-              <div className="flex flex-wrap gap-2.5">
-                {['Ethiopia', 'East Africa (Kenya)', 'Europe (France / UK)', 'Global / Partner Universities'].map(
-                  (region) => {
-                    const selected = draft.preferredRegions.includes(region);
-                    return (
-                      <button
-                        key={region}
-                        type="button"
-                        onClick={() => toggleArrayValue('preferredRegions', region)}
-                        className={`min-h-[44px] px-3.5 py-2 rounded-[10px] border text-[13px] font-medium ${
-                          selected
-                            ? 'bg-[#E6EEE7] border-[#214C3A] text-[#214C3A]'
-                            : 'bg-white border-[#E6E5DD] text-[#252B27]'
-                        }`}
-                      >
-                        {region}
-                      </button>
-                    );
-                  }
-                )}
+              <p className="text-[14px] font-medium text-[#252B27] mb-2">
+                Preferred regions &amp; partner destinations
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  'Ethiopia',
+                  'East Africa (Kenya)',
+                  'Europe (France / UK)',
+                  'Global / Partner Universities',
+                ].map((region) => {
+                  const selected = draft.preferredRegions.includes(region);
+                  return (
+                    <button
+                      key={region}
+                      type="button"
+                      onClick={() => toggleArrayValue('preferredRegions', region)}
+                      className={`min-h-[40px] px-3.5 py-1.5 rounded-[10px] border text-[13px] font-medium ${
+                        selected
+                          ? 'bg-[#E6EEE7] border-[#214C3A] text-[#214C3A]'
+                          : 'bg-white border-[#E6E5DD] text-[#252B27]'
+                      }`}
+                    >
+                      {region}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-          </div>
-        )}
-
-        {step === 4 && (
-          <div className="space-y-4">
-            <h2 className="font-heading text-[20px] font-bold text-[#252B27]">5. Your skills</h2>
-            <p className="text-[14px] text-[#737B74]">
-              Tap skills below or add your own to match with relevant opportunities.
-            </p>
-
-            <div className="flex flex-wrap gap-2">
-              {SUGGESTED_SKILLS.map((skill) => {
-                const selected = draft.skills.includes(skill);
-                return (
-                  <button
-                    key={skill}
-                    type="button"
-                    onClick={() => toggleArrayValue('skills', skill)}
-                    className={`min-h-[42px] px-3.5 py-2 rounded-[10px] border text-[13px] font-medium ${
-                      selected
-                        ? 'bg-[#214C3A] border-[#214C3A] text-white'
-                        : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27]'
-                    }`}
-                  >
-                    {skill}
-                  </button>
-                );
-              })}
-            </div>
-
-            <form onSubmit={addSkill} className="flex gap-2 pt-2">
               <input
                 type="text"
-                value={customSkill}
-                onChange={(e) => setCustomSkill(e.target.value)}
-                placeholder="Add another skill (e.g. GIS, SQL, Hydrology)..."
-                className="flex-1 min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
+                value={draft.preferredDestinations}
+                onChange={(e) => updateField('preferredDestinations', e.target.value)}
+                placeholder="Specific target universities (e.g. Sciences Po, JKUAT, Edinburgh, AAU)..."
+                aria-label="Specific preferred destinations or universities"
+                className="mt-3 w-full min-h-[44px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[14px]"
               />
-              <button
-                type="submit"
-                className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#E6EEE7] text-[#214C3A] font-heading text-[14px] font-semibold"
-              >
-                Add
-              </button>
-            </form>
-
-            {draft.skills.length > 0 && (
-              <div className="pt-2">
-                <p className="text-[13px] text-[#737B74] mb-2">Selected skills (click to remove):</p>
-                <div className="flex flex-wrap gap-2">
-                  {draft.skills.map((skill) => (
-                    <button
-                      key={skill}
-                      type="button"
-                      onClick={() => toggleArrayValue('skills', skill)}
-                      className="min-h-[36px] px-3 py-1 rounded-[10px] bg-[#E6EEE7] text-[#214C3A] text-[13px] font-medium"
-                    >
-                      {skill} ×
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            </div>
           </div>
         )}
 
@@ -476,7 +892,9 @@ export function ProfilePage({ profile, onSaveProfile, onNavigate }: ProfilePageP
 
         {savedNotice && (
           <div className="bg-[#E6EEE7] border border-[#214C3A]/20 rounded-[10px] p-3.5 text-[14px] text-[#214C3A] flex flex-wrap items-center justify-between gap-3">
-            <span>Profile saved locally in your browser.</span>
+            <span>
+              Preferences saved locally. Your eligibility gates and match guides are now active.
+            </span>
             <button
               type="button"
               onClick={() => onNavigate('dashboard')}

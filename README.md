@@ -22,6 +22,7 @@ Ethiopian university students first, with opportunities from Ethiopia and around
 
 Phase 2 adds the home hero and campus photos.
 Phase 3 adds project docs (roadmap, design system, verified listings).
+Phase 4-5-9 adds preference profiles, matching, feeds, scholarship comparison and skill gap analyser.
 
 ## Real listings included (verified only — no invented deadlines or funding)
 

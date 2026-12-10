@@ -1,9 +1,17 @@
-import { ExploreFilters, Opportunity, StudentProfile } from '../types';
+import {
+  ExploreFilters,
+  FeedTab,
+  Opportunity,
+  OpportunityActivity,
+  StudentProfile,
+} from '../types';
 import { computeDeadlineInfo } from '../data/opportunities';
+import { evaluateOpportunityMatch, hasActiveProfile } from './matching';
 
 export const DEFAULT_FILTERS: ExploreFilters = {
   query: '',
   category: 'All',
+  feed: 'all',
   location: 'All',
   arrangement: 'All',
   funding: 'All',
@@ -15,81 +23,116 @@ export const DEFAULT_FILTERS: ExploreFilters = {
   sortBy: 'best_match',
 };
 
-export function scoreOpportunityForProfile(
-  opp: Opportunity,
+export function applyFeedFilterAndOrder(
+  opportunities: Opportunity[],
+  feed: FeedTab,
   profile: StudentProfile,
-  query: string
-): number {
-  let score = 0;
+  activity: Record<string, OpportunityActivity>
+): Opportunity[] {
+  const visible = opportunities.filter(
+    (opp) => opp.adminStatus !== 'Draft' && opp.adminStatus !== 'Rejected'
+  );
 
-  // Query relevance
-  const q = query.trim().toLowerCase();
-  if (q) {
-    if (opp.title.toLowerCase().includes(q)) score += 30;
-    if (opp.org.toLowerCase().includes(q)) score += 20;
-    if (opp.fields.some((f) => f.toLowerCase().includes(q))) score += 18;
-    if (opp.skills.some((s) => s.toLowerCase().includes(q))) score += 15;
-    if (opp.country.toLowerCase().includes(q) || opp.location.toLowerCase().includes(q)) {
-      score += 10;
+  if (feed === 'all') {
+    return visible;
+  }
+
+  if (feed === 'recommended') {
+    if (!hasActiveProfile(profile)) {
+      return visible;
     }
+    return [...visible].sort((a, b) => {
+      const mA = evaluateOpportunityMatch(a, profile);
+      const mB = evaluateOpportunityMatch(b, profile);
+      const gateRank = (status: string) =>
+        status === 'Eligible'
+          ? 0
+          : status === 'Needs confirmation'
+            ? 1
+            : status === 'Unknown'
+              ? 2
+              : 3;
+      const rA = gateRank(mA.eligibilityStatus);
+      const rB = gateRank(mB.eligibilityStatus);
+      if (rA !== rB) return rA - rB;
+      return (mB.score ?? 0) - (mA.score ?? 0);
+    });
   }
 
-  // Availability & verification boost
-  const dl = computeDeadlineInfo(opp);
-  if (!dl.isClosed && !dl.isUnconfirmed) score += 20;
-  if (dl.isClosingSoon) score += 10;
-  if (opp.verificationStatus === 'Verified') score += 12;
-  if (dl.isClosed) score -= 40;
-
-  // Profile personalization
-  if (profile.interests.length > 0) {
-    const matchedFields = opp.fields.filter((f) =>
-      profile.interests.some((i) => f.toLowerCase().includes(i.toLowerCase()))
-    );
-    score += matchedFields.length * 14;
+  if (feed === 'latest_discoveries') {
+    return [...visible].sort((a, b) => {
+      if (a.discoveredDate !== b.discoveredDate) {
+        return b.discoveredDate.localeCompare(a.discoveredDate);
+      }
+      const dlA = computeDeadlineInfo(a);
+      const dlB = computeDeadlineInfo(b);
+      if (dlA.isClosed !== dlB.isClosed) return dlA.isClosed ? 1 : -1;
+      return a.title.localeCompare(b.title);
+    });
   }
 
-  if (profile.skills.length > 0) {
-    const matchedSkills = opp.skills.filter((s) =>
-      profile.skills.some((ps) => s.toLowerCase().includes(ps.toLowerCase()))
-    );
-    score += matchedSkills.length * 10;
+  if (feed === 'recently_published') {
+    return [...visible].sort((a, b) => {
+      const hasPubA = a.publishedDate !== 'Check official site';
+      const hasPubB = b.publishedDate !== 'Check official site';
+      if (hasPubA !== hasPubB) return hasPubA ? -1 : 1;
+      if (hasPubA && hasPubB && a.publishedDate !== b.publishedDate) {
+        return b.publishedDate.localeCompare(a.publishedDate);
+      }
+      // Tie-break by verification status then title so feed order differs cleanly from Latest Discoveries
+      if (a.verificationStatus !== b.verificationStatus) {
+        return a.verificationStatus === 'Verified' ? -1 : 1;
+      }
+      return a.org.localeCompare(b.org);
+    });
   }
 
-  if (profile.scholarshipLevels.length > 0) {
-    const matchedLevels = opp.studyLevels.filter((lvl) =>
-      profile.scholarshipLevels.includes(lvl)
-    );
-    score += matchedLevels.length * 12;
+  if (feed === 'hot_trending') {
+    const withActivity = visible
+      .map((opp) => {
+        const act = activity[opp.id];
+        const total = (act?.saves || 0) * 2 + (act?.views || 0);
+        return { opp, total, last: act?.lastActivityAt || 0 };
+      })
+      .filter((item) => item.total > 0)
+      .sort((a, b) => {
+        if (b.total !== a.total) return b.total - a.total;
+        return b.last - a.last;
+      });
+    return withActivity.map((item) => item.opp);
   }
 
-  if (profile.fieldOfStudy.trim()) {
-    const fos = profile.fieldOfStudy.toLowerCase();
-    if (
-      opp.fields.some((f) => f.toLowerCase().includes(fos)) ||
-      opp.title.toLowerCase().includes(fos) ||
-      opp.description.toLowerCase().includes(fos)
-    ) {
-      score += 14;
-    }
+  if (feed === 'closing_soon') {
+    return visible
+      .map((opp) => ({ opp, dl: computeDeadlineInfo(opp) }))
+      .filter((item) => !item.dl.isClosed && !item.dl.isUnconfirmed && item.dl.daysLeft !== null)
+      .sort((a, b) => (a.dl.daysLeft ?? 999) - (b.dl.daysLeft ?? 999))
+      .map((item) => item.opp);
   }
 
-  return score;
+  if (feed === 'fully_funded') {
+    return visible.filter((opp) => opp.fundingType === 'Fully funded');
+  }
+
+  if (feed === 'closed_historical') {
+    return visible.filter((opp) => computeDeadlineInfo(opp).isClosed);
+  }
+
+  return visible;
 }
 
 export function filterAndSortOpportunities(
   opportunities: Opportunity[],
   filters: ExploreFilters,
-  profile: StudentProfile
+  profile: StudentProfile,
+  activity: Record<string, OpportunityActivity> = {}
 ): Opportunity[] {
   const q = filters.query.trim().toLowerCase();
 
-  const visibleOpportunities = opportunities.filter(
-    (opp) => opp.adminStatus !== 'Draft' && opp.adminStatus !== 'Rejected'
-  );
+  // Apply feed scope and base order first
+  const feedScoped = applyFeedFilterAndOrder(opportunities, filters.feed, profile, activity);
 
-  const filtered = visibleOpportunities.filter((opp) => {
-    // Search matches title, org, field, and skills
+  const filtered = feedScoped.filter((opp) => {
     if (q) {
       const inTitle = opp.title.toLowerCase().includes(q);
       const inOrg = opp.org.toLowerCase().includes(q);
@@ -158,7 +201,13 @@ export function filterAndSortOpportunities(
     return true;
   });
 
-  const sorted = [...filtered].sort((a, b) => {
+  // For specific feeds like closing_soon, hot_trending, latest_discoveries, recently_published,
+  // respect the feed's canonical order unless user explicitly switches away from best_match
+  if (filters.feed !== 'all' && filters.sortBy === 'best_match') {
+    return filtered;
+  }
+
+  return [...filtered].sort((a, b) => {
     if (filters.sortBy === 'deadline_soonest') {
       const dlA = computeDeadlineInfo(a);
       const dlB = computeDeadlineInfo(b);
@@ -187,12 +236,15 @@ export function filterAndSortOpportunities(
       return b.discoveredDate.localeCompare(a.discoveredDate);
     }
 
-    // Best match
-    const scoreA = scoreOpportunityForProfile(a, profile, filters.query);
-    const scoreB = scoreOpportunityForProfile(b, profile, filters.query);
+    // Best match using matching engine + query relevance
+    const matchA = evaluateOpportunityMatch(a, profile);
+    const matchB = evaluateOpportunityMatch(b, profile);
+    const scoreA = (matchA.score ?? 0) + (q && a.title.toLowerCase().includes(q) ? 25 : 0);
+    const scoreB = (matchB.score ?? 0) + (q && b.title.toLowerCase().includes(q) ? 25 : 0);
     if (scoreA !== scoreB) return scoreB - scoreA;
+    const dlA = computeDeadlineInfo(a);
+    const dlB = computeDeadlineInfo(b);
+    if (dlA.isClosed !== dlB.isClosed) return dlA.isClosed ? 1 : -1;
     return a.title.localeCompare(b.title);
   });
-
-  return sorted;
 }

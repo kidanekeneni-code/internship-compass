@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   DemoUser,
   ExploreFilters,
+  FeedTab,
   IssueReport,
   Opportunity,
+  OpportunityActivity,
   OpportunityCategory,
   PageRoute,
   StudentProfile,
@@ -11,6 +13,9 @@ import {
   TrackerStatus,
 } from './types';
 import {
+  loadActivity,
+  loadCareerCheckedSkills,
+  loadCompareIds,
   loadDemoUser,
   loadFollowedOrgs,
   loadOpportunities,
@@ -19,6 +24,9 @@ import {
   loadSavedIds,
   loadTracker,
   resetOpportunitiesToDefault,
+  saveActivity,
+  saveCareerCheckedSkills,
+  saveCompareIds,
   saveDemoUser,
   saveFollowedOrgs,
   saveOpportunities,
@@ -31,9 +39,12 @@ import { DEFAULT_FILTERS } from './utils/filtering';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ReportModal } from './components/ReportModal';
+import { CompareBar } from './components/CompareBar';
 import { HomePage } from './pages/HomePage';
 import { ExplorePage } from './pages/ExplorePage';
 import { OpportunityDetailPage } from './pages/OpportunityDetailPage';
+import { ComparePage } from './pages/ComparePage';
+import { CareersPage } from './pages/CareersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TrackerPage } from './pages/TrackerPage';
@@ -44,14 +55,22 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<PageRoute>('home');
   const [previousListPage, setPreviousListPage] = useState<PageRoute>('explore');
   const [selectedOpportunityId, setSelectedOpportunityId] = useState<string | null>(null);
+  const [selectedCareer, setSelectedCareer] = useState<string>('Software Engineering');
 
   const [opportunities, setOpportunities] = useState<Opportunity[]>(() => loadOpportunities());
   const [savedIds, setSavedIds] = useState<string[]>(() => loadSavedIds());
+  const [compareIds, setCompareIds] = useState<string[]>(() => loadCompareIds());
   const [followedOrgIds, setFollowedOrgIds] = useState<string[]>(() => loadFollowedOrgs());
   const [tracker, setTracker] = useState<TrackedApplication[]>(() => loadTracker());
   const [profile, setProfile] = useState<StudentProfile>(() => loadProfile());
   const [demoUser, setDemoUser] = useState<DemoUser | null>(() => loadDemoUser());
   const [reports, setReports] = useState<IssueReport[]>(() => loadReports());
+  const [activity, setActivity] = useState<Record<string, OpportunityActivity>>(() =>
+    loadActivity()
+  );
+  const [careerCheckedSkills, setCareerCheckedSkills] = useState<string[]>(() =>
+    loadCareerCheckedSkills()
+  );
 
   const [filters, setFilters] = useState<ExploreFilters>(DEFAULT_FILTERS);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -61,13 +80,27 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [currentPage, selectedOpportunityId]);
 
+  const recordOpportunityActivity = (id: string, type: 'view' | 'save') => {
+    setActivity((prev) => {
+      const existing = prev[id] || { views: 0, saves: 0, lastActivityAt: 0 };
+      const next: Record<string, OpportunityActivity> = {
+        ...prev,
+        [id]: {
+          views: existing.views + (type === 'view' ? 1 : 0),
+          saves: existing.saves + (type === 'save' ? 1 : 0),
+          lastActivityAt: Date.now(),
+        },
+      };
+      saveActivity(next);
+      return next;
+    });
+  };
+
   const navigate = (page: PageRoute) => {
     if (page === 'scholarships') {
       setFilters({ ...DEFAULT_FILTERS, category: 'Scholarships' });
     } else if (page === 'internships') {
       setFilters({ ...DEFAULT_FILTERS, category: 'Internships' });
-    } else if (page === 'explore') {
-      // Preserve existing filters if coming from detail/search, otherwise leave as is
     }
     setCurrentPage(page);
   };
@@ -93,6 +126,16 @@ export default function App() {
     setCurrentPage('explore');
   };
 
+  const handleNavigateCareer = (career: string) => {
+    setSelectedCareer(career);
+    setCurrentPage('careers');
+  };
+
+  const handleNavigateFeed = (feed: FeedTab) => {
+    setFilters({ ...DEFAULT_FILTERS, feed });
+    setCurrentPage('explore');
+  };
+
   const handleOpenDetail = (id: string) => {
     if (
       currentPage === 'explore' ||
@@ -100,10 +143,12 @@ export default function App() {
       currentPage === 'internships' ||
       currentPage === 'home' ||
       currentPage === 'dashboard' ||
-      currentPage === 'tracker'
+      currentPage === 'tracker' ||
+      currentPage === 'compare'
     ) {
       setPreviousListPage(currentPage);
     }
+    recordOpportunityActivity(id, 'view');
     setSelectedOpportunityId(id);
     setCurrentPage('detail');
   };
@@ -115,7 +160,7 @@ export default function App() {
       saveSavedIds(next);
 
       if (!exists) {
-        // Also ensure it is present in tracker if not already tracked
+        recordOpportunityActivity(id, 'save');
         setTracker((prevTracker) => {
           if (prevTracker.some((t) => t.opportunityId === id)) return prevTracker;
           const nextTracker: TrackedApplication[] = [
@@ -126,6 +171,38 @@ export default function App() {
           return nextTracker;
         });
       }
+      return next;
+    });
+  };
+
+  const handleToggleCompare = (id: string) => {
+    setCompareIds((prev) => {
+      const exists = prev.includes(id);
+      if (exists) {
+        const next = prev.filter((item) => item !== id);
+        saveCompareIds(next);
+        return next;
+      }
+      if (prev.length >= 3) {
+        return prev;
+      }
+      const next = [...prev, id];
+      saveCompareIds(next);
+      return next;
+    });
+  };
+
+  const handleClearCompare = () => {
+    setCompareIds([]);
+    saveCompareIds([]);
+  };
+
+  const handleToggleCareerSkill = (skillKey: string) => {
+    setCareerCheckedSkills((prev) => {
+      const next = prev.includes(skillKey)
+        ? prev.filter((s) => s !== skillKey)
+        : [...prev, skillKey];
+      saveCareerCheckedSkills(next);
       return next;
     });
   };
@@ -215,8 +292,9 @@ export default function App() {
     setDemoUser(user);
     saveDemoUser(user);
     if (!profile.fullName) {
-      const updated = {
+      const updated: StudentProfile = {
         ...profile,
+        hasSavedProfile: true,
         fullName: user.name,
         university: profile.university || user.university,
       };
@@ -267,6 +345,9 @@ export default function App() {
     new Set([...savedIds, ...tracker.map((t) => t.opportunityId)])
   ).length;
 
+  const showFloatingCompareBar =
+    compareIds.length > 0 && currentPage !== 'compare' && currentPage !== 'detail';
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5EF] text-[#252B27]">
       <Header
@@ -274,6 +355,7 @@ export default function App() {
         onNavigate={navigate}
         demoUser={demoUser}
         savedCount={trackedCount}
+        compareCount={compareIds.length}
       />
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-[18px] md:px-[40px]">
@@ -281,12 +363,16 @@ export default function App() {
           <HomePage
             opportunities={opportunities}
             savedIds={savedIds}
+            compareIds={compareIds}
             profile={profile}
+            activity={activity}
             onToggleSave={handleToggleSave}
+            onToggleCompare={handleToggleCompare}
             onOpenDetail={handleOpenDetail}
             onSearchSubmit={handleHeroSearch}
             onNavigateCategory={handleNavigateCategory}
-            onNavigateField={handleNavigateField}
+            onNavigateCareer={handleNavigateCareer}
+            onNavigateFeed={handleNavigateFeed}
             onNavigate={navigate}
             onOpenReportModal={() => handleOpenReport()}
           />
@@ -301,11 +387,15 @@ export default function App() {
             filters={filters}
             onChangeFilters={setFilters}
             savedIds={savedIds}
+            compareIds={compareIds}
             followedOrgIds={followedOrgIds}
             profile={profile}
+            activity={activity}
             onToggleSave={handleToggleSave}
+            onToggleCompare={handleToggleCompare}
             onToggleFollowOrg={handleToggleFollowOrg}
             onOpenDetail={handleOpenDetail}
+            onNavigate={navigate}
           />
         )}
 
@@ -313,7 +403,11 @@ export default function App() {
           <OpportunityDetailPage
             opportunity={selectedOpportunity}
             allOpportunities={opportunities}
+            profile={profile}
             isSaved={savedIds.includes(selectedOpportunity.id)}
+            isCompared={compareIds.includes(selectedOpportunity.id)}
+            compareDisabled={compareIds.length >= 3}
+            compareIds={compareIds}
             trackerStatus={
               tracker.find((t) => t.opportunityId === selectedOpportunity.id)?.status ||
               (savedIds.includes(selectedOpportunity.id) ? 'Saved' : undefined)
@@ -321,9 +415,34 @@ export default function App() {
             savedIds={savedIds}
             onBack={() => setCurrentPage(previousListPage)}
             onToggleSave={handleToggleSave}
+            onToggleCompare={handleToggleCompare}
             onSetTrackerStatus={handleSetTrackerStatus}
             onOpenDetail={handleOpenDetail}
             onReportIssue={(id) => handleOpenReport(id)}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'compare' && (
+          <ComparePage
+            opportunities={opportunities}
+            compareIds={compareIds}
+            profile={profile}
+            onToggleCompare={handleToggleCompare}
+            onClearCompare={handleClearCompare}
+            onOpenDetail={handleOpenDetail}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'careers' && (
+          <CareersPage
+            selectedCareer={selectedCareer}
+            onSelectCareer={setSelectedCareer}
+            checkedSkills={careerCheckedSkills}
+            onToggleSkill={handleToggleCareerSkill}
+            onExploreField={handleNavigateField}
+            onNavigate={navigate}
           />
         )}
 
@@ -331,11 +450,14 @@ export default function App() {
           <DashboardPage
             opportunities={opportunities}
             savedIds={savedIds}
+            compareIds={compareIds}
             followedOrgIds={followedOrgIds}
             tracker={tracker}
             profile={profile}
+            activity={activity}
             demoUser={demoUser}
             onToggleSave={handleToggleSave}
+            onToggleCompare={handleToggleCompare}
             onOpenDetail={handleOpenDetail}
             onNavigate={navigate}
           />
@@ -392,6 +514,15 @@ export default function App() {
         <div className="hidden lg:block">
           <Footer onNavigate={navigate} onOpenReportModal={() => handleOpenReport()} />
         </div>
+      )}
+
+      {showFloatingCompareBar && (
+        <CompareBar
+          compareIds={compareIds}
+          opportunities={opportunities}
+          onOpenCompare={() => navigate('compare')}
+          onClearCompare={handleClearCompare}
+        />
       )}
 
       <ReportModal

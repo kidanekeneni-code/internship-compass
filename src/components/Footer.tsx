@@ -50,6 +50,15 @@ export function Footer({ onNavigate, onOpenReportModal }: FooterProps) {
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigate('compare')}
+                  className="text-[#737B74] hover:text-[#214C3A] py-1 min-h-[36px] text-left"
+                >
+                  Compare Scholarships
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate('internships')}
                   className="text-[#737B74] hover:text-[#214C3A] py-1 min-h-[36px] text-left"
                 >
@@ -59,10 +68,10 @@ export function Footer({ onNavigate, onOpenReportModal }: FooterProps) {
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate('tracker')}
+                  onClick={() => onNavigate('careers')}
                   className="text-[#737B74] hover:text-[#214C3A] py-1 min-h-[36px] text-left"
                 >
-                  Application Tracker
+                  Careers &amp; Skill Gap Analyser
                 </button>
               </li>
             </ul>
@@ -73,6 +82,15 @@ export function Footer({ onNavigate, onOpenReportModal }: FooterProps) {
               Student Workspace
             </h3>
             <ul className="space-y-2 text-[14px]">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('tracker')}
+                  className="text-[#737B74] hover:text-[#214C3A] py-1 min-h-[36px] text-left"
+                >
+                  Application Tracker
+                </button>
+              </li>
               <li>
                 <button
                   type="button"

@@ -2,24 +2,29 @@ import { ArrowRight, Clock, Bookmark, Bell, UserCheck } from 'lucide-react';
 import {
   DemoUser,
   Opportunity,
+  OpportunityActivity,
   PageRoute,
   StudentProfile,
   TrackedApplication,
   TrackerStatus,
 } from '../types';
 import { computeDeadlineInfo, ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
-import { scoreOpportunityForProfile } from '../utils/filtering';
+import { applyFeedFilterAndOrder } from '../utils/filtering';
+import { hasActiveProfile } from '../utils/matching';
 import { calculateProfileCompletion } from '../utils/storage';
 import { OpportunityCard } from '../components/OpportunityCard';
 
 interface DashboardPageProps {
   opportunities: Opportunity[];
   savedIds: string[];
+  compareIds: string[];
   followedOrgIds: string[];
   tracker: TrackedApplication[];
   profile: StudentProfile;
+  activity: Record<string, OpportunityActivity>;
   demoUser: DemoUser | null;
   onToggleSave: (id: string) => void;
+  onToggleCompare: (id: string) => void;
   onOpenDetail: (id: string) => void;
   onNavigate: (page: PageRoute) => void;
 }
@@ -36,11 +41,14 @@ const TRACKER_STAGES: TrackerStatus[] = [
 export function DashboardPage({
   opportunities,
   savedIds,
+  compareIds,
   followedOrgIds,
   tracker,
   profile,
+  activity,
   demoUser,
   onToggleSave,
+  onToggleCompare,
   onOpenDetail,
   onNavigate,
 }: DashboardPageProps) {
@@ -50,14 +58,21 @@ export function DashboardPage({
 
   const displayName = demoUser?.name || profile.fullName || '';
   const profilePct = calculateProfileCompletion(profile);
+  const profileActive = hasActiveProfile(profile);
 
-  const recommended = [...visible]
-    .sort((a, b) => scoreOpportunityForProfile(b, profile, '') - scoreOpportunityForProfile(a, profile, ''))
-    .slice(0, 2);
+  const recommended = applyFeedFilterAndOrder(
+    opportunities,
+    'recommended',
+    profile,
+    activity
+  ).slice(0, 2);
 
-  const newDiscoveries = [...visible]
-    .sort((a, b) => b.discoveredDate.localeCompare(a.discoveredDate))
-    .slice(0, 2);
+  const newDiscoveries = applyFeedFilterAndOrder(
+    opportunities,
+    'latest_discoveries',
+    profile,
+    activity
+  ).slice(0, 2);
 
   const upcomingDeadlines = visible
     .map((opp) => ({ opp, dl: computeDeadlineInfo(opp) }))
@@ -87,7 +102,7 @@ export function DashboardPage({
   );
 
   return (
-    <div className="pt-6 sm:pt-8 pb-12 space-y-10">
+    <div className="pt-6 sm:pt-8 pb-16 space-y-10">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -98,8 +113,7 @@ export function DashboardPage({
             {displayName ? `Welcome back, ${displayName}.` : 'Welcome back.'}
           </h1>
           <p className="mt-1.5 text-[15px] text-[#737B74]">
-            Your saved opportunities, deadline reminders, and application progress stored locally in
-            your browser.
+            Counts below reflect only what you have saved or tracked in this browser (localStorage).
           </p>
         </div>
 
@@ -123,7 +137,6 @@ export function DashboardPage({
 
       {/* Top Row: Profile Completion + Application Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Profile Completion */}
         <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
@@ -142,8 +155,8 @@ export function DashboardPage({
             </div>
             <p className="mt-3 text-[14px] text-[#737B74]">
               {profilePct === 100
-                ? 'Your academic background, interests, and skills are complete.'
-                : 'Add your Ethiopian university, target degree, and skills to sharpen your recommendations.'}
+                ? 'Your academic background, internship preferences, and scholarship preferences are complete.'
+                : 'Add your Ethiopian university, target degree, and preferences to enable eligibility gates and match guides.'}
             </p>
           </div>
           <button
@@ -152,7 +165,7 @@ export function DashboardPage({
             className="mt-5 inline-flex items-center gap-2 min-h-[44px] text-[14px] font-heading font-semibold text-[#214C3A] hover:underline"
           >
             <UserCheck className="w-4 h-4" />
-            <span>{profilePct > 0 ? 'Edit your profile' : 'Complete your profile'}</span>
+            <span>{profileActive ? 'Edit your profile' : 'Create your profile to get matches'}</span>
           </button>
         </section>
 
@@ -189,7 +202,6 @@ export function DashboardPage({
 
       {/* Upcoming Deadlines + Saved Opportunities */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Upcoming Deadlines */}
         <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6">
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#E6E5DD]">
             <h2 className="font-heading text-[18px] font-bold text-[#252B27]">
@@ -235,7 +247,6 @@ export function DashboardPage({
           )}
         </section>
 
-        {/* Saved Opportunities & Followed Orgs */}
         <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 space-y-6">
           <div>
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E6E5DD]">
@@ -321,7 +332,16 @@ export function DashboardPage({
       {/* Recommended for You */}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-heading text-[22px] font-bold text-[#252B27]">Recommended for you</h2>
+          <div>
+            <h2 className="font-heading text-[22px] font-bold text-[#252B27]">
+              Recommended for you
+            </h2>
+            {!profileActive && (
+              <p className="text-[14px] text-[#737B74] mt-0.5">
+                Create your profile to get matches.
+              </p>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => onNavigate('explore')}
@@ -336,8 +356,12 @@ export function DashboardPage({
             <OpportunityCard
               key={opp.id}
               opportunity={opp}
+              profile={profile}
               isSaved={savedIds.includes(opp.id)}
+              isCompared={compareIds.includes(opp.id)}
+              compareDisabled={compareIds.length >= 3}
               onToggleSave={onToggleSave}
+              onToggleCompare={onToggleCompare}
               onOpenDetail={onOpenDetail}
             />
           ))}
@@ -352,8 +376,12 @@ export function DashboardPage({
             <OpportunityCard
               key={opp.id}
               opportunity={opp}
+              profile={profile}
               isSaved={savedIds.includes(opp.id)}
+              isCompared={compareIds.includes(opp.id)}
+              compareDisabled={compareIds.length >= 3}
               onToggleSave={onToggleSave}
+              onToggleCompare={onToggleCompare}
               onOpenDetail={onOpenDetail}
             />
           ))}

@@ -39,6 +39,16 @@ export type ExperienceRequirement =
   | '2+ years work experience'
   | 'Check official site';
 
+export type FeedTab =
+  | 'all'
+  | 'recommended'
+  | 'latest_discoveries'
+  | 'recently_published'
+  | 'hot_trending'
+  | 'closing_soon'
+  | 'fully_funded'
+  | 'closed_historical';
+
 export interface VerificationChecklist {
   officialUrlChecked: boolean;
   deadlineConfirmed: boolean;
@@ -90,17 +100,41 @@ export interface OrganisationToFollow {
 }
 
 export interface StudentProfile {
+  hasSavedProfile: boolean;
   fullName: string;
+  // Academic & Internship Preferences
   university: string;
+  department: string;
+  academicYear: string;
   currentLevel: string;
   fieldOfStudy: string;
+  specialisation: string;
   graduationYear: string;
   interests: string[];
-  internshipArrangement: string;
-  targetOrganisations: string[];
-  scholarshipLevels: string[];
-  preferredRegions: string[];
   skills: string[];
+  preferredCountries: string[];
+  internshipArrangement: string;
+  paidPreference: 'paid' | 'unpaid' | 'either' | '';
+  organisationTypes: string[];
+  internshipDuration: string;
+  commitmentType: 'full-time' | 'part-time' | 'either' | '';
+  experienceTier: 'beginner-friendly' | 'advanced' | 'either' | '';
+  preferredTechnologies: string[];
+  targetOrganisations: string[];
+  // Scholarship Preferences
+  nationality: string;
+  scholarshipLevels: string[];
+  scholarshipField: string;
+  scholarshipSpecialisation: string;
+  preferredRegions: string[];
+  preferredDestinations: string;
+  fundingPreference: 'fully_funded' | 'partially_funded' | 'tuition_waiver' | 'any' | '';
+  studyEnvironment: string;
+  gpa: string;
+  languageQualifications: string;
+  willingToRelocate: 'yes' | 'no' | 'depends' | '';
+  scholarshipDuration: string;
+  applicationFeePreference: 'no_fee_only' | 'any' | '';
 }
 
 export interface TrackedApplication {
@@ -126,12 +160,20 @@ export interface DemoUser {
   signedInAt: string;
 }
 
+export interface OpportunityActivity {
+  views: number;
+  saves: number;
+  lastActivityAt: number;
+}
+
 export type PageRoute =
   | 'home'
   | 'explore'
   | 'scholarships'
   | 'internships'
   | 'detail'
+  | 'compare'
+  | 'careers'
   | 'dashboard'
   | 'profile'
   | 'tracker'
@@ -142,6 +184,7 @@ export type PageRoute =
 export interface ExploreFilters {
   query: string;
   category: 'All' | OpportunityCategory;
+  feed: FeedTab;
   location: string;
   arrangement: string;
   funding: string;

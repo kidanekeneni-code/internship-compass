@@ -2,12 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import {
   ExploreFilters,
+  FeedTab,
   Opportunity,
+  OpportunityActivity,
   OpportunityCategory,
+  PageRoute,
   StudentProfile,
 } from '../types';
 import { ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
 import { DEFAULT_FILTERS, filterAndSortOpportunities } from '../utils/filtering';
+import { hasActiveProfile } from '../utils/matching';
 import { OpportunityCard } from '../components/OpportunityCard';
 import { OrganisationFollowCard } from '../components/OrganisationFollowCard';
 
@@ -17,12 +21,55 @@ interface ExplorePageProps {
   filters: ExploreFilters;
   onChangeFilters: (next: ExploreFilters) => void;
   savedIds: string[];
+  compareIds: string[];
   followedOrgIds: string[];
   profile: StudentProfile;
+  activity: Record<string, OpportunityActivity>;
   onToggleSave: (id: string) => void;
+  onToggleCompare: (id: string) => void;
   onToggleFollowOrg: (orgId: string) => void;
   onOpenDetail: (id: string) => void;
+  onNavigate: (page: PageRoute) => void;
 }
+
+const FEED_TABS: { id: FeedTab; label: string; note: string }[] = [
+  { id: 'all', label: 'All Listings', note: 'All visible opportunities matching your filters.' },
+  {
+    id: 'recommended',
+    label: 'Recommended for You',
+    note: 'Evaluated through the eligibility gate first, then ranked by weighted match score.',
+  },
+  {
+    id: 'latest_discoveries',
+    label: 'Latest Discoveries',
+    note: 'Sorted by discovered date (when Compass found the opportunity), newest first.',
+  },
+  {
+    id: 'recently_published',
+    label: 'Recently Published',
+    note: "Sorted by host's official publication date when confirmed (distinct from discovery date).",
+  },
+  {
+    id: 'hot_trending',
+    label: 'Hot & Trending',
+    note: 'Based only on recent views and saves recorded in this browser.',
+  },
+  {
+    id: 'closing_soon',
+    label: 'Closing Soon',
+    note: 'Real future deadlines only, sorted soonest first from 10 Dec 2026.',
+  },
+  {
+    id: 'fully_funded',
+    label: 'Fully Funded',
+    note: 'Only listings whose funding is confirmed as full coverage in official records.',
+  },
+  {
+    id: 'closed_historical',
+    label: 'Closed / Historical',
+    note: 'Past-deadline programmes kept visible as historical references.',
+  },
+];
 
 const CATEGORIES: ('All' | OpportunityCategory)[] = [
   'All',
@@ -70,25 +117,31 @@ export function ExplorePage({
   filters,
   onChangeFilters,
   savedIds,
+  compareIds,
   followedOrgIds,
   profile,
+  activity,
   onToggleSave,
+  onToggleCompare,
   onToggleFollowOrg,
   onOpenDetail,
+  onNavigate,
 }: ExplorePageProps) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [isLoadingSkeleton, setIsLoadingSkeleton] = useState(false);
 
-  // Brief non-blocking skeleton flash when query or filters change
+  const profileActive = hasActiveProfile(profile);
+
   useEffect(() => {
     setIsLoadingSkeleton(true);
     const timer = window.setTimeout(() => {
       setIsLoadingSkeleton(false);
-    }, 150);
+    }, 140);
     return () => window.clearTimeout(timer);
   }, [
     filters.query,
     filters.category,
+    filters.feed,
     filters.location,
     filters.arrangement,
     filters.funding,
@@ -101,11 +154,10 @@ export function ExplorePage({
   ]);
 
   const results = useMemo(
-    () => filterAndSortOpportunities(opportunities, filters, profile),
-    [opportunities, filters, profile]
+    () => filterAndSortOpportunities(opportunities, filters, profile, activity),
+    [opportunities, filters, profile, activity]
   );
 
-  // Match Organisations to follow when relevant (Internships, All, or matching search/field)
   const matchingOrgs = useMemo(() => {
     const q = filters.query.trim().toLowerCase();
     return ORGANISATIONS_TO_FOLLOW.filter((org) => {
@@ -125,10 +177,16 @@ export function ExplorePage({
   }, [filters.query, filters.location, filters.field]);
 
   const showOrganisationsSection =
-    mode === 'internships' || filters.category === 'Internships' || filters.category === 'All';
+    (mode === 'internships' || filters.category === 'Internships' || filters.category === 'All') &&
+    filters.feed !== 'closed_historical' &&
+    filters.feed !== 'fully_funded';
 
   const activeFilterChips: { key: keyof ExploreFilters; label: string }[] = [];
   if (filters.query.trim()) activeFilterChips.push({ key: 'query', label: `Search: "${filters.query.trim()}"` });
+  if (filters.feed !== 'all') {
+    const feedLabel = FEED_TABS.find((f) => f.id === filters.feed)?.label || filters.feed;
+    activeFilterChips.push({ key: 'feed', label: `Feed: ${feedLabel}` });
+  }
   if (filters.category !== 'All') activeFilterChips.push({ key: 'category', label: `Type: ${filters.category}` });
   if (filters.location !== 'All') activeFilterChips.push({ key: 'location', label: `Location: ${filters.location}` });
   if (filters.arrangement !== 'All') activeFilterChips.push({ key: 'arrangement', label: `Mode: ${filters.arrangement}` });
@@ -142,6 +200,8 @@ export function ExplorePage({
   const removeFilter = (key: keyof ExploreFilters) => {
     if (key === 'query') {
       onChangeFilters({ ...filters, query: '' });
+    } else if (key === 'feed') {
+      onChangeFilters({ ...filters, feed: 'all' });
     } else {
       onChangeFilters({ ...filters, [key]: 'All' });
     }
@@ -166,7 +226,9 @@ export function ExplorePage({
       ? 'Verified scholarships open to Ethiopian university students, plus unconfirmed annual cycles and closed historical calls.'
       : mode === 'internships'
         ? 'We never publish unverified or invented internship roles. Follow verified Ethiopian organisations below to be alerted when roles open.'
-        : 'Search scholarships, follow Ethiopian employers, and filter by location, funding, study level, and verification status.';
+        : 'Search scholarships, follow Ethiopian employers, compare awards side by side, and filter by eligibility and funding.';
+
+  const activeFeedInfo = FEED_TABS.find((t) => t.id === filters.feed) || FEED_TABS[0];
 
   const renderFilterControls = () => (
     <div className="space-y-4">
@@ -340,7 +402,7 @@ export function ExplorePage({
   );
 
   return (
-    <div className="pt-6 sm:pt-8 pb-12 space-y-6">
+    <div className="pt-6 sm:pt-8 pb-20 space-y-6">
       {/* Page header */}
       <div className="max-w-[760px]">
         <h1 className="font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27] leading-tight">
@@ -348,6 +410,54 @@ export function ExplorePage({
         </h1>
         <p className="mt-2 text-[15px] text-[#737B74] leading-relaxed">{pageSubtitle}</p>
       </div>
+
+      {/* Feed Tabs */}
+      <div className="space-y-2">
+        <div role="tablist" aria-label="Opportunity feeds" className="flex flex-wrap gap-2">
+          {FEED_TABS.map((tab) => {
+            const active = filters.feed === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onChangeFilters({ ...filters, feed: tab.id })}
+                className={`min-h-[40px] px-3.5 py-2 rounded-[10px] font-heading text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#214C3A] text-white'
+                    : 'bg-white border border-[#E6E5DD] text-[#252B27] hover:bg-[#E6EEE7]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[13px] text-[#737B74]">{activeFeedInfo.note}</p>
+      </div>
+
+      {/* Prompt when Recommended feed selected and no profile exists */}
+      {filters.feed === 'recommended' && !profileActive && (
+        <div className="bg-[#E6EEE7] border border-[#E6E5DD] rounded-[14px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-heading text-[16px] font-bold text-[#252B27]">
+              Create your profile to get matches
+            </h2>
+            <p className="mt-1 text-[14px] text-[#252B27]/85">
+              Set your Ethiopian university, study level, field, and preferences to see eligibility
+              checks and weighted match guides. You can continue browsing everything below.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#214C3A] text-white font-heading text-[14px] font-semibold whitespace-nowrap shrink-0"
+          >
+            Create Your Profile
+          </button>
+        </div>
+      )}
 
       {/* Search & Category Selector */}
       <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-4 sm:p-5 space-y-4">
@@ -442,7 +552,7 @@ export function ExplorePage({
           {/* Active filter chips + Sort + Count */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-[14px] font-medium text-[#252B27] tabular-nums">
-              {results.length === 1 ? '1 verified or tracked opportunity' : `${results.length} opportunities`}
+              {results.length === 1 ? '1 opportunity' : `${results.length} opportunities`}
               {showOrganisationsSection && matchingOrgs.length > 0
                 ? ` · ${matchingOrgs.length} organisations to follow`
                 : ''}
@@ -517,8 +627,12 @@ export function ExplorePage({
                     <OpportunityCard
                       key={opp.id}
                       opportunity={opp}
+                      profile={profile}
                       isSaved={savedIds.includes(opp.id)}
+                      isCompared={compareIds.includes(opp.id)}
+                      compareDisabled={compareIds.length >= 3}
                       onToggleSave={onToggleSave}
+                      onToggleCompare={onToggleCompare}
                       onOpenDetail={onOpenDetail}
                     />
                   ))}
@@ -526,14 +640,18 @@ export function ExplorePage({
               ) : (
                 <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-8 text-center">
                   <h2 className="font-heading text-[19px] font-bold text-[#252B27]">
-                    {filters.category === 'Internships'
-                      ? 'No verified open internships right now.'
-                      : 'Nothing matches these filters yet.'}
+                    {filters.feed === 'hot_trending'
+                      ? 'No recent views or saves recorded in this browser yet.'
+                      : filters.category === 'Internships'
+                        ? 'No verified open internships right now.'
+                        : 'Nothing matches these filters yet.'}
                   </h2>
                   <p className="mt-2 text-[14px] text-[#737B74] max-w-[480px] mx-auto">
-                    {filters.category === 'Internships'
-                      ? 'Internship Compass only lists verified roles with confirmed official links. Follow Ethiopian employers below to get alerted when new internships open.'
-                      : 'Try removing one or more filters or clearing your search query.'}
+                    {filters.feed === 'hot_trending'
+                      ? 'Hot & Trending only ranks opportunities based on views and saves stored locally in this browser. Browse listings and open or save any opportunity to track activity.'
+                      : filters.category === 'Internships'
+                        ? 'Internship Compass only lists verified roles with confirmed official links. Follow Ethiopian employers below to get alerted when new internships open.'
+                        : 'Try removing one or more filters or clearing your search query.'}
                   </p>
                   {filters.category !== 'Internships' && (
                     <button

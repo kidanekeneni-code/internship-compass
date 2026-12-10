@@ -6,22 +6,32 @@ import {
   Clock,
   ExternalLink,
   Flag,
+  Scale,
+  HelpCircle,
+  XCircle,
 } from 'lucide-react';
-import { Opportunity, TrackerStatus } from '../types';
+import { Opportunity, PageRoute, StudentProfile, TrackerStatus } from '../types';
 import { computeDeadlineInfo, REFERENCE_DATE_LABEL } from '../data/opportunities';
+import { evaluateOpportunityMatch } from '../utils/matching';
 import { OpportunityCard } from '../components/OpportunityCard';
 
 interface OpportunityDetailPageProps {
   opportunity: Opportunity;
   allOpportunities: Opportunity[];
+  profile: StudentProfile;
   isSaved: boolean;
+  isCompared: boolean;
+  compareDisabled: boolean;
+  compareIds: string[];
   trackerStatus?: TrackerStatus;
   savedIds: string[];
   onBack: () => void;
   onToggleSave: (id: string) => void;
+  onToggleCompare: (id: string) => void;
   onSetTrackerStatus: (id: string, status: TrackerStatus) => void;
   onOpenDetail: (id: string) => void;
   onReportIssue: (id: string) => void;
+  onNavigate: (page: PageRoute) => void;
 }
 
 const TRACKER_STATUSES: TrackerStatus[] = [
@@ -36,16 +46,23 @@ const TRACKER_STATUSES: TrackerStatus[] = [
 export function OpportunityDetailPage({
   opportunity,
   allOpportunities,
+  profile,
   isSaved,
+  isCompared,
+  compareDisabled,
+  compareIds,
   trackerStatus,
   savedIds,
   onBack,
   onToggleSave,
+  onToggleCompare,
   onSetTrackerStatus,
   onOpenDetail,
   onReportIssue,
+  onNavigate,
 }: OpportunityDetailPageProps) {
   const deadline = computeDeadlineInfo(opportunity);
+  const match = evaluateOpportunityMatch(opportunity, profile);
 
   const related = allOpportunities
     .filter(
@@ -66,6 +83,24 @@ export function OpportunityDetailPage({
         : deadline.tone === 'success'
           ? 'bg-[#E6EEE7] border-[#287A52]/30 text-[#252B27]'
           : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27]';
+
+  const eligibilityStyle =
+    match.eligibilityStatus === 'Eligible'
+      ? 'text-[#287A52]'
+      : match.eligibilityStatus === 'Not eligible'
+        ? 'text-[#C44D4D]'
+        : match.eligibilityStatus === 'Needs confirmation'
+          ? 'text-[#B7791F]'
+          : 'text-[#47749A]';
+
+  const EligibilityIcon =
+    match.eligibilityStatus === 'Eligible'
+      ? CheckCircle2
+      : match.eligibilityStatus === 'Not eligible'
+        ? XCircle
+        : match.eligibilityStatus === 'Needs confirmation'
+          ? AlertCircle
+          : HelpCircle;
 
   const applyButtonLabel = deadline.isClosed
     ? 'View Official Website (Closed)'
@@ -123,17 +158,22 @@ export function OpportunityDetailPage({
               </span>
 
               <span className="text-[#737B74]">
-                Published: <strong className="font-medium text-[#252B27]">{opportunity.publishedDate}</strong>
+                Published:{' '}
+                <strong className="font-medium text-[#252B27]">{opportunity.publishedDate}</strong>
               </span>
               <span className="text-[#737B74]">
-                Discovered: <strong className="font-medium text-[#252B27]">{opportunity.discoveredDate}</strong>
+                Discovered:{' '}
+                <strong className="font-medium text-[#252B27]">{opportunity.discoveredDate}</strong>
               </span>
               <span className="text-[#737B74]">
-                Last verified: <strong className="font-medium text-[#252B27]">{opportunity.lastVerifiedDate}</strong>
+                Last verified:{' '}
+                <strong className="font-medium text-[#252B27]">
+                  {opportunity.lastVerifiedDate}
+                </strong>
               </span>
             </div>
 
-            {/* Save & Tracker bar */}
+            {/* Save, Compare & Tracker bar */}
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -147,6 +187,24 @@ export function OpportunityDetailPage({
                 <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-[#214C3A]' : ''}`} />
                 <span>{isSaved ? 'Saved' : 'Save Opportunity'}</span>
               </button>
+
+              {opportunity.category === 'Scholarships' && (
+                <button
+                  type="button"
+                  onClick={() => onToggleCompare(opportunity.id)}
+                  disabled={!isCompared && compareDisabled}
+                  className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-[10px] border font-heading text-[14px] font-semibold transition-colors ${
+                    isCompared
+                      ? 'bg-[#214C3A] border-[#214C3A] text-white'
+                      : compareDisabled
+                        ? 'bg-[#F7F5EF] border-[#E6E5DD] text-[#737B74] opacity-60 cursor-not-allowed'
+                        : 'bg-white border-[#E6E5DD] text-[#252B27] hover:bg-[#F7F5EF]'
+                  }`}
+                >
+                  <Scale className="w-4 h-4" />
+                  <span>{isCompared ? 'In Compare' : 'Compare'}</span>
+                </button>
+              )}
 
               <div className="flex items-center gap-2">
                 <label htmlFor="detail-tracker-status" className="text-[13px] text-[#737B74]">
@@ -174,6 +232,86 @@ export function OpportunityDetailPage({
               </div>
             </div>
           </header>
+
+          {/* Personal Eligibility Gate & Match Guide */}
+          <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 sm:p-7 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className={`inline-flex items-center gap-2 font-heading text-[18px] font-bold ${eligibilityStyle}`}>
+                <EligibilityIcon className="w-5 h-5 shrink-0" />
+                <span>Eligibility status: {match.eligibilityStatus}</span>
+              </div>
+
+              {match.hasProfile && match.score !== null && (
+                <div className="text-right">
+                  <span className="font-heading text-[18px] font-extrabold text-[#214C3A] tabular-nums">
+                    Match guide: {match.score}%
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {match.hasProfile ? (
+              <>
+                <p className="text-[15px] text-[#252B27]">{match.eligibilityReason}</p>
+                <p className="text-[14px] text-[#737B74]">
+                  {match.explanation}{' '}
+                  <strong className="font-medium text-[#252B27]">{match.disclaimer}</strong>
+                </p>
+
+                {match.breakdown && (
+                  <div className="pt-3 border-t border-[#E6E5DD] grid grid-cols-2 sm:grid-cols-3 gap-3 text-[13px] tabular-nums">
+                    <div>
+                      <span className="text-[#737B74]">Academic field (25%): </span>
+                      <strong className="text-[#252B27]">{match.breakdown.academicField}/25</strong>
+                    </div>
+                    <div>
+                      <span className="text-[#737B74]">Interests (20%): </span>
+                      <strong className="text-[#252B27]">{match.breakdown.interests}/20</strong>
+                    </div>
+                    <div>
+                      <span className="text-[#737B74]">Location (15%): </span>
+                      <strong className="text-[#252B27]">
+                        {match.breakdown.locationEnvironment}/15
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[#737B74]">Skills (15%): </span>
+                      <strong className="text-[#252B27]">{match.breakdown.skills}/15</strong>
+                    </div>
+                    <div>
+                      <span className="text-[#737B74]">Funding/prefs (15%): </span>
+                      <strong className="text-[#252B27]">
+                        {match.breakdown.fundingPreferences}/15
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[#737B74]">Freshness (10%): </span>
+                      <strong className="text-[#252B27]">{match.breakdown.freshness}/10</strong>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F7F5EF] border border-[#E6E5DD] rounded-[10px] p-4">
+                <div>
+                  <p className="font-heading text-[15px] font-bold text-[#252B27]">
+                    Create your profile to get matches
+                  </p>
+                  <p className="text-[13px] text-[#737B74] mt-0.5">
+                    Add your university, nationality, study level, and skills to evaluate eligibility
+                    and get a match guide.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('profile')}
+                  className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#214C3A] text-white font-heading text-[13px] font-semibold whitespace-nowrap shrink-0"
+                >
+                  Create Your Profile
+                </button>
+              </div>
+            )}
+          </section>
 
           {/* Overview */}
           <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 sm:p-7 space-y-4">
@@ -246,9 +384,7 @@ export function OpportunityDetailPage({
             </div>
 
             <div className="pt-5 border-t border-[#E6E5DD]">
-              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
-                How to apply
-              </h2>
+              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">How to apply</h2>
               <ol className="mt-3 space-y-3 list-decimal pl-5 text-[15px] text-[#252B27]">
                 {opportunity.applicationSteps.map((step) => (
                   <li key={step} className="leading-relaxed pl-1">
@@ -365,8 +501,12 @@ export function OpportunityDetailPage({
               <OpportunityCard
                 key={opp.id}
                 opportunity={opp}
+                profile={profile}
                 isSaved={savedIds.includes(opp.id)}
+                isCompared={compareIds.includes(opp.id)}
+                compareDisabled={compareIds.length >= 3}
                 onToggleSave={onToggleSave}
+                onToggleCompare={onToggleCompare}
                 onOpenDetail={onOpenDetail}
               />
             ))}

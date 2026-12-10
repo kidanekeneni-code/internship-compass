@@ -2,6 +2,7 @@ import {
   DemoUser,
   IssueReport,
   Opportunity,
+  OpportunityActivity,
   StudentProfile,
   TrackedApplication,
 } from '../types';
@@ -15,20 +16,45 @@ const KEYS = {
   profile: 'ic_profile_v1',
   demoUser: 'ic_demo_user_v1',
   reports: 'ic_reports_v1',
+  compareIds: 'ic_compare_ids_v1',
+  activity: 'ic_activity_v1',
+  careerSkills: 'ic_career_skills_v1',
 } as const;
 
 export const DEFAULT_PROFILE: StudentProfile = {
+  hasSavedProfile: false,
   fullName: '',
   university: '',
+  department: '',
+  academicYear: '',
   currentLevel: '',
   fieldOfStudy: '',
+  specialisation: '',
   graduationYear: '',
   interests: [],
-  internshipArrangement: '',
-  targetOrganisations: [],
-  scholarshipLevels: [],
-  preferredRegions: [],
   skills: [],
+  preferredCountries: [],
+  internshipArrangement: '',
+  paidPreference: '',
+  organisationTypes: [],
+  internshipDuration: '',
+  commitmentType: '',
+  experienceTier: '',
+  preferredTechnologies: [],
+  targetOrganisations: [],
+  nationality: 'Ethiopian',
+  scholarshipLevels: [],
+  scholarshipField: '',
+  scholarshipSpecialisation: '',
+  preferredRegions: [],
+  preferredDestinations: '',
+  fundingPreference: '',
+  studyEnvironment: '',
+  gpa: '',
+  languageQualifications: '',
+  willingToRelocate: '',
+  scholarshipDuration: '',
+  applicationFeePreference: '',
 };
 
 function readJson<T>(key: string, fallback: T): T {
@@ -91,7 +117,27 @@ export function saveFollowedOrgs(orgIds: string[]): void {
 }
 
 export function loadProfile(): StudentProfile {
-  return readJson<StudentProfile>(KEYS.profile, DEFAULT_PROFILE);
+  const stored = readJson<Partial<StudentProfile> | null>(KEYS.profile, null);
+  if (!stored) return DEFAULT_PROFILE;
+
+  const merged: StudentProfile = {
+    ...DEFAULT_PROFILE,
+    ...stored,
+    nationality: stored.nationality || 'Ethiopian',
+  };
+
+  // Backwards compatibility if user already had Phase 1 profile saved before hasSavedProfile existed
+  if (stored.hasSavedProfile === undefined) {
+    const hasLegacyData =
+      Boolean(merged.university.trim()) ||
+      Boolean(merged.fieldOfStudy.trim()) ||
+      merged.interests.length > 0 ||
+      merged.skills.length > 0 ||
+      merged.scholarshipLevels.length > 0;
+    merged.hasSavedProfile = hasLegacyData;
+  }
+
+  return merged;
 }
 
 export function saveProfile(profile: StudentProfile): void {
@@ -122,15 +168,41 @@ export function saveReports(reports: IssueReport[]): void {
   writeJson(KEYS.reports, reports);
 }
 
+export function loadCompareIds(): string[] {
+  return readJson<string[]>(KEYS.compareIds, []);
+}
+
+export function saveCompareIds(ids: string[]): void {
+  writeJson(KEYS.compareIds, ids.slice(0, 3));
+}
+
+export function loadActivity(): Record<string, OpportunityActivity> {
+  return readJson<Record<string, OpportunityActivity>>(KEYS.activity, {});
+}
+
+export function saveActivity(activity: Record<string, OpportunityActivity>): void {
+  writeJson(KEYS.activity, activity);
+}
+
+export function loadCareerCheckedSkills(): string[] {
+  return readJson<string[]>(KEYS.careerSkills, []);
+}
+
+export function saveCareerCheckedSkills(skills: string[]): void {
+  writeJson(KEYS.careerSkills, skills);
+}
+
 export function calculateProfileCompletion(profile: StudentProfile): number {
   const checks = [
     Boolean(profile.university.trim()),
+    Boolean(profile.department.trim() || profile.fieldOfStudy.trim()),
     Boolean(profile.currentLevel.trim()),
-    Boolean(profile.fieldOfStudy.trim()),
     profile.interests.length > 0,
-    Boolean(profile.internshipArrangement.trim()) || profile.targetOrganisations.length > 0,
-    profile.scholarshipLevels.length > 0 || profile.preferredRegions.length > 0,
-    profile.skills.length > 0,
+    Boolean(profile.internshipArrangement.trim()) || profile.preferredCountries.length > 0,
+    Boolean(profile.nationality.trim()) &&
+      (profile.scholarshipLevels.length > 0 || Boolean(profile.scholarshipField.trim())),
+    profile.skills.length > 0 || profile.preferredTechnologies.length > 0,
+    Boolean(profile.fundingPreference.trim()),
   ];
   const completed = checks.filter(Boolean).length;
   return Math.round((completed / checks.length) * 100);

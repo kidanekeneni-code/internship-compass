@@ -8,15 +8,24 @@ interface HeaderProps {
   onNavigate: (page: PageRoute) => void;
   demoUser: DemoUser | null;
   savedCount: number;
+  compareCount: number;
 }
 
-export function Header({ currentPage, onNavigate, demoUser, savedCount }: HeaderProps) {
+export function Header({
+  currentPage,
+  onNavigate,
+  demoUser,
+  savedCount,
+  compareCount,
+}: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems: { page: PageRoute; label: string }[] = [
     { page: 'explore', label: 'Explore' },
     { page: 'scholarships', label: 'Scholarships' },
     { page: 'internships', label: 'Internships' },
+    { page: 'careers', label: 'Careers' },
+    { page: 'compare', label: compareCount > 0 ? `Compare (${compareCount})` : 'Compare' },
     { page: 'tracker', label: savedCount > 0 ? `Tracker (${savedCount})` : 'Tracker' },
     { page: 'dashboard', label: 'Dashboard' },
   ];
@@ -28,7 +37,7 @@ export function Header({ currentPage, onNavigate, demoUser, savedCount }: Header
 
   return (
     <header className="sticky top-0 z-40 bg-[#F7F5EF]/95 backdrop-blur-sm border-b border-[#E6E5DD]">
-      <div className="max-w-[1200px] mx-auto px-[18px] md:px-[40px] h-16 flex items-center justify-between gap-8">
+      <div className="max-w-[1200px] mx-auto px-[18px] md:px-[40px] h-16 flex items-center justify-between gap-4 xl:gap-8">
         {/* Zone 1: Brand wordmark */}
         <button
           type="button"
@@ -42,7 +51,7 @@ export function Header({ currentPage, onNavigate, demoUser, savedCount }: Header
         {/* Zone 2: Concise single-line nav links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-6 text-[14px] font-heading font-semibold"
+          className="hidden lg:flex items-center gap-4 xl:gap-5 text-[13.5px] font-heading font-semibold"
         >
           {navItems.map((item) => {
             const isActive = currentPage === item.page;

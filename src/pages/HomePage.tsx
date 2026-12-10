@@ -13,20 +13,32 @@ import {
   Award,
   Building2,
 } from 'lucide-react';
-import { Opportunity, OpportunityCategory, PageRoute, StudentProfile } from '../types';
+import {
+  FeedTab,
+  Opportunity,
+  OpportunityActivity,
+  OpportunityCategory,
+  PageRoute,
+  StudentProfile,
+} from '../types';
 import { CAREER_FIELDS } from '../data/opportunities';
 import { OpportunityCard } from '../components/OpportunityCard';
-import { scoreOpportunityForProfile } from '../utils/filtering';
+import { applyFeedFilterAndOrder } from '../utils/filtering';
+import { hasActiveProfile } from '../utils/matching';
 
 interface HomePageProps {
   opportunities: Opportunity[];
   savedIds: string[];
+  compareIds: string[];
   profile: StudentProfile;
+  activity: Record<string, OpportunityActivity>;
   onToggleSave: (id: string) => void;
+  onToggleCompare: (id: string) => void;
   onOpenDetail: (id: string) => void;
   onSearchSubmit: (query: string) => void;
   onNavigateCategory: (category: OpportunityCategory) => void;
-  onNavigateField: (field: string) => void;
+  onNavigateCareer: (career: string) => void;
+  onNavigateFeed: (feed: FeedTab) => void;
   onNavigate: (page: PageRoute) => void;
   onOpenReportModal: () => void;
 }
@@ -44,37 +56,78 @@ const CATEGORIES: {
   { name: 'Competitions', note: 'Academic & innovation challenges', icon: Award },
 ];
 
+const HOME_FEED_TABS: { id: FeedTab; label: string; description: string }[] = [
+  {
+    id: 'latest_discoveries',
+    label: 'Latest Discoveries',
+    description: 'Ordered by when Internship Compass discovered and added each listing.',
+  },
+  {
+    id: 'recently_published',
+    label: 'Recently Published',
+    description:
+      "Ordered by the host's official publication date when confirmed (distinct from discovery date).",
+  },
+  {
+    id: 'closing_soon',
+    label: 'Closing Soon',
+    description: 'Verified open programmes with confirmed upcoming deadlines from 10 Dec 2026.',
+  },
+  {
+    id: 'fully_funded',
+    label: 'Fully Funded',
+    description: 'Only listings whose funding is confirmed as full coverage in official records.',
+  },
+  {
+    id: 'hot_trending',
+    label: 'Hot & Trending',
+    description:
+      "Ranked solely by recent views and saves recorded in this browser's localStorage.",
+  },
+  {
+    id: 'closed_historical',
+    label: 'Closed / Historical',
+    description: 'Past-deadline programmes kept visible for reference and early preparation.',
+  },
+];
+
 export function HomePage({
   opportunities,
   savedIds,
+  compareIds,
   profile,
+  activity,
   onToggleSave,
+  onToggleCompare,
   onOpenDetail,
   onSearchSubmit,
   onNavigateCategory,
-  onNavigateField,
+  onNavigateCareer,
+  onNavigateFeed,
   onNavigate,
   onOpenReportModal,
 }: HomePageProps) {
   const [heroQuery, setHeroQuery] = useState('');
+  const [activeHomeFeed, setActiveHomeFeed] = useState<FeedTab>('latest_discoveries');
 
-  const publishedOpportunities = opportunities.filter(
-    (o) => o.adminStatus !== 'Draft' && o.adminStatus !== 'Rejected'
-  );
+  const profileActive = hasActiveProfile(profile);
 
-  // Latest discoveries: prioritise open/verified listings first, then verification pending
-  const latestDiscoveries = [...publishedOpportunities].slice(0, 4);
+  const feedItems = applyFeedFilterAndOrder(
+    opportunities,
+    activeHomeFeed,
+    profile,
+    activity
+  ).slice(0, 4);
 
-  // Personalised recommendations if profile has preferences, else open/closing soon verified items
-  const hasProfilePreferences =
-    profile.interests.length > 0 ||
-    profile.skills.length > 0 ||
-    profile.scholarshipLevels.length > 0 ||
-    Boolean(profile.fieldOfStudy.trim());
+  const activeFeedMeta =
+    HOME_FEED_TABS.find((t) => t.id === activeHomeFeed) || HOME_FEED_TABS[0];
 
-  const recommended = [...publishedOpportunities]
-    .sort((a, b) => scoreOpportunityForProfile(b, profile, '') - scoreOpportunityForProfile(a, profile, ''))
-    .slice(0, 2);
+  const recommendedItems = applyFeedFilterAndOrder(
+    opportunities,
+    'recommended',
+    profile,
+    activity
+  ).slice(0, 2);
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,39 +267,75 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 3. Latest Discoveries */}
-      <section aria-labelledby="latest-heading">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+      {/* 3. Opportunity Feeds (Latest Discoveries, Recently Published, Closing Soon, Fully Funded, Hot & Trending, Closed) */}
+      <section aria-labelledby="feeds-heading" className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <h2 id="latest-heading" className="font-heading text-[24px] font-bold text-[#252B27]">
-              Latest discoveries
+            <h2 id="feeds-heading" className="font-heading text-[24px] font-bold text-[#252B27]">
+              Opportunity feeds
             </h2>
-            <p className="mt-1 text-[15px] text-[#737B74]">
-              Verified open calls, pending annual programmes, and historical records checked as of
-              10 Dec 2026.
-            </p>
+            <p className="mt-1 text-[15px] text-[#737B74]">{activeFeedMeta.description}</p>
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('explore')}
-            className="inline-flex items-center gap-1.5 text-[14px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[44px]"
+            onClick={() => onNavigateFeed(activeHomeFeed)}
+            className="inline-flex items-center gap-1.5 text-[14px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[44px] shrink-0"
           >
-            <span>See all opportunities</span>
+            <span>Open feed in Explore</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {latestDiscoveries.map((opp) => (
-            <OpportunityCard
-              key={opp.id}
-              opportunity={opp}
-              isSaved={savedIds.includes(opp.id)}
-              onToggleSave={onToggleSave}
-              onOpenDetail={onOpenDetail}
-            />
-          ))}
+        {/* Feed Tabs */}
+        <div role="tablist" aria-label="Home opportunity feeds" className="flex flex-wrap gap-2">
+          {HOME_FEED_TABS.map((tab) => {
+            const selected = activeHomeFeed === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveHomeFeed(tab.id)}
+                className={`min-h-[42px] px-3.5 py-2 rounded-[10px] font-heading text-[13px] font-semibold transition-colors whitespace-nowrap ${
+                  selected
+                    ? 'bg-[#214C3A] text-white'
+                    : 'bg-white border border-[#E6E5DD] text-[#252B27] hover:bg-[#E6EEE7]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
+
+        {feedItems.length > 0 ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {feedItems.map((opp) => (
+              <OpportunityCard
+                key={opp.id}
+                opportunity={opp}
+                profile={profile}
+                isSaved={savedIds.includes(opp.id)}
+                isCompared={compareIds.includes(opp.id)}
+                compareDisabled={compareIds.length >= 3}
+                onToggleSave={onToggleSave}
+                onToggleCompare={onToggleCompare}
+                onOpenDetail={onOpenDetail}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 text-center">
+            <p className="font-heading text-[16px] font-bold text-[#252B27]">
+              No recent views or saves recorded in this browser yet
+            </p>
+            <p className="mt-1 text-[14px] text-[#737B74]">
+              Hot &amp; Trending uses only real views and saves stored locally in this browser.
+              Browse opportunities and open or save a listing to see your activity here.
+            </p>
+          </div>
+        )}
       </section>
 
       {/* 4. Recommended for You (Friendly prompt, NOT a registration wall) */}
@@ -261,9 +350,9 @@ export function HomePage({
                 Recommended for you
               </h2>
               <p className="mt-1.5 text-[15px] text-[#737B74]">
-                {hasProfilePreferences
-                  ? 'Ranked using your academic profile, preferred study level, and skills stored locally in your browser.'
-                  : 'You do not need an account to browse. Add your university, study level, and interests anytime to highlight opportunities that match your goals.'}
+                {profileActive
+                  ? 'Evaluated through our eligibility gate first, then ordered by weighted match across academic field (25%), interests (20%), location (15%), skills (15%), funding/preferences (15%), and freshness (10%).'
+                  : 'Create your profile to get matches. You can still browse every opportunity freely without an account.'}
               </p>
             </div>
             <button
@@ -271,17 +360,21 @@ export function HomePage({
               onClick={() => onNavigate('profile')}
               className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-[10px] bg-[#F6E9E2] hover:bg-[#D47A58]/20 text-[#252B27] font-heading font-semibold text-[14px] whitespace-nowrap shrink-0 transition-colors"
             >
-              <span>{hasProfilePreferences ? 'Update Preferences' : 'Personalise Recommendations'}</span>
+              <span>{profileActive ? 'Update Preferences' : 'Create your profile to get matches'}</span>
             </button>
           </div>
 
           <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {recommended.map((opp) => (
+            {recommendedItems.map((opp) => (
               <OpportunityCard
                 key={opp.id}
                 opportunity={opp}
+                profile={profile}
                 isSaved={savedIds.includes(opp.id)}
+                isCompared={compareIds.includes(opp.id)}
+                compareDisabled={compareIds.length >= 3}
                 onToggleSave={onToggleSave}
+                onToggleCompare={onToggleCompare}
                 onOpenDetail={onOpenDetail}
               />
             ))}
@@ -328,19 +421,29 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 6. Career Exploration Cards */}
+      {/* 6. Career Exploration Cards -> Linked to Skill Gap Analyser */}
       <section aria-labelledby="career-exploration-heading">
-        <div className="mb-6">
-          <h2
-            id="career-exploration-heading"
-            className="font-heading text-[24px] font-bold text-[#252B27]"
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+          <div>
+            <h2
+              id="career-exploration-heading"
+              className="font-heading text-[24px] font-bold text-[#252B27]"
+            >
+              Career exploration
+            </h2>
+            <p className="mt-1 text-[15px] text-[#737B74]">
+              Pick a career track to review foundational skills, tick what you already know, and
+              find free learning resources.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('careers')}
+            className="inline-flex items-center gap-1.5 text-[14px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[44px]"
           >
-            Career exploration
-          </h2>
-          <p className="mt-1 text-[15px] text-[#737B74]">
-            Select a discipline to explore relevant scholarships and Ethiopian organisations to
-            follow.
-          </p>
+            <span>Open Skill Gap Analyser</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -348,7 +451,7 @@ export function HomePage({
             <button
               key={field.title}
               type="button"
-              onClick={() => onNavigateField(field.title)}
+              onClick={() => onNavigateCareer(field.title)}
               className="text-left bg-white border border-[#E6E5DD] hover:border-[#214C3A] rounded-[14px] p-5 transition-colors flex flex-col justify-between min-h-[124px]"
             >
               <div>
@@ -356,7 +459,7 @@ export function HomePage({
                 <p className="mt-1.5 text-[14px] leading-relaxed text-[#737B74]">{field.summary}</p>
               </div>
               <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-heading font-semibold text-[#214C3A]">
-                <span>Explore {field.title}</span>
+                <span>Check {field.title} skills</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </button>
