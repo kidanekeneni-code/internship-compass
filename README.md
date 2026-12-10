@@ -21,6 +21,7 @@ Ethiopian university students first, with opportunities from Ethiopia and around
 - Browse without an account
 
 Phase 2 adds the home hero and campus photos.
+Phase 3 adds project docs (roadmap, design system, verified listings).
 
 ## Real listings included (verified only — no invented deadlines or funding)
 

@@ -72,7 +72,7 @@ export function OpportunityDetailPage({
     : 'Apply on Official Website';
 
   return (
-    <div className="pt-6 sm:pt-8 pb-28 lg:pb-12">
+    <div className="pt-6 sm:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12">
       {/* Back navigation */}
       <div className="mb-6">
         <button
@@ -374,9 +374,9 @@ export function OpportunityDetailPage({
         </section>
       )}
 
-      {/* Mobile Sticky Bottom Apply Bar (compact, never covers content thanks to pb-28) */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#E6E5DD] px-[18px] py-2.5 flex items-center justify-between gap-3">
-        <div className="min-w-0">
+      {/* Mobile Sticky Bottom Apply Bar (compact, safe-area aware, never covers content) */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#E6E5DD] px-[18px] pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <p className="text-[12px] font-heading font-bold text-[#252B27] truncate tabular-nums">
             {deadline.badgeText}
           </p>
@@ -386,7 +386,7 @@ export function OpportunityDetailPage({
           href={opportunity.officialUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#214C3A] text-white font-heading font-semibold text-[13px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#214C3A] hover:bg-[#193C2E] text-white font-heading font-semibold text-[13px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
         >
           <span>{deadline.isClosed ? 'Official Site' : 'Apply on Official Website'}</span>
           <ExternalLink className="w-3.5 h-3.5" />
