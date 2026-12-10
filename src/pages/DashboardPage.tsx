@@ -1,4 +1,16 @@
-import { ArrowRight, Clock, Bookmark, Bell, UserCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  Clock,
+  Bookmark,
+  Bell,
+  UserCheck,
+  Calendar,
+  FileText,
+  FolderLock,
+  BookOpen,
+  Settings,
+  MessageSquare,
+} from 'lucide-react';
 import {
   DemoUser,
   Opportunity,
@@ -23,6 +35,9 @@ interface DashboardPageProps {
   profile: StudentProfile;
   activity: Record<string, OpportunityActivity>;
   demoUser: DemoUser | null;
+  unreadNotificationCount: number;
+  savedSearchesCount: number;
+  vaultDocumentCount: number;
   onToggleSave: (id: string) => void;
   onToggleCompare: (id: string) => void;
   onOpenDetail: (id: string) => void;
@@ -47,6 +62,9 @@ export function DashboardPage({
   profile,
   activity,
   demoUser,
+  unreadNotificationCount,
+  savedSearchesCount,
+  vaultDocumentCount,
   onToggleSave,
   onToggleCompare,
   onOpenDetail,
@@ -199,6 +217,91 @@ export function DashboardPage({
           </div>
         </section>
       </div>
+
+      {/* Student Tools & Alerts */}
+      <section aria-labelledby="student-tools-heading" className="space-y-4">
+        <div>
+          <h2 id="student-tools-heading" className="font-heading text-[20px] font-bold text-[#252B27]">
+            Student tools &amp; alerts
+          </h2>
+          <p className="mt-0.5 text-[14px] text-[#737B74]">
+            Manage saved searches, deadlines, CVs, documents, and open learning resources.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[
+            {
+              page: 'notifications' as PageRoute,
+              title: 'Notifications',
+              note: `${unreadNotificationCount} unread`,
+              icon: Bell,
+            },
+            {
+              page: 'saved_searches' as PageRoute,
+              title: 'Saved Searches',
+              note: `${savedSearchesCount} saved`,
+              icon: Bookmark,
+            },
+            {
+              page: 'notification_preferences' as PageRoute,
+              title: 'Alert Preferences',
+              note: 'Categories & frequency',
+              icon: Settings,
+            },
+            {
+              page: 'calendar' as PageRoute,
+              title: 'Opportunity Calendar',
+              note: 'Confirmed dates (Dec 2026)',
+              icon: Calendar,
+            },
+            {
+              page: 'cv_builder' as PageRoute,
+              title: 'CV Builder',
+              note: 'Draft & browser print',
+              icon: FileText,
+            },
+            {
+              page: 'document_vault' as PageRoute,
+              title: 'Document Vault',
+              note: `${vaultDocumentCount} listed locally`,
+              icon: FolderLock,
+            },
+            {
+              page: 'learning_hub' as PageRoute,
+              title: 'Learning Hub',
+              note: 'Free open platforms',
+              icon: BookOpen,
+            },
+            {
+              page: 'student_experiences' as PageRoute,
+              title: 'Student Experiences',
+              note: 'Verified stories (coming soon)',
+              icon: MessageSquare,
+            },
+          ].map((tool) => {
+            const Icon = tool.icon;
+            return (
+              <button
+                key={tool.page}
+                type="button"
+                onClick={() => onNavigate(tool.page)}
+                className="text-left bg-white border border-[#E6E5DD] hover:border-[#214C3A] rounded-[14px] p-4 min-h-[76px] flex items-center gap-3.5 transition-colors"
+              >
+                <div className="w-10 h-10 rounded-[10px] bg-[#E6EEE7] text-[#214C3A] flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <span className="font-heading text-[14px] font-bold text-[#252B27] block truncate">
+                    {tool.title}
+                  </span>
+                  <span className="text-[12px] text-[#737B74] block truncate">{tool.note}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Upcoming Deadlines + Saved Opportunities */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

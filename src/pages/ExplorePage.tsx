@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { BookmarkPlus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
   ExploreFilters,
   FeedTab,
@@ -7,6 +7,7 @@ import {
   OpportunityActivity,
   OpportunityCategory,
   PageRoute,
+  SavedSearch,
   StudentProfile,
 } from '../types';
 import { ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
@@ -23,11 +24,15 @@ interface ExplorePageProps {
   savedIds: string[];
   compareIds: string[];
   followedOrgIds: string[];
+  savedSearches: SavedSearch[];
   profile: StudentProfile;
   activity: Record<string, OpportunityActivity>;
   onToggleSave: (id: string) => void;
   onToggleCompare: (id: string) => void;
   onToggleFollowOrg: (orgId: string) => void;
+  onSaveSearch: (filters: ExploreFilters, customName?: string) => void;
+  onApplySavedSearch: (search: SavedSearch) => void;
+  onDeleteSavedSearch: (id: string) => void;
   onOpenDetail: (id: string) => void;
   onNavigate: (page: PageRoute) => void;
 }
@@ -119,16 +124,23 @@ export function ExplorePage({
   savedIds,
   compareIds,
   followedOrgIds,
+  savedSearches,
   profile,
   activity,
   onToggleSave,
   onToggleCompare,
   onToggleFollowOrg,
+  onSaveSearch,
+  onApplySavedSearch,
+  onDeleteSavedSearch,
   onOpenDetail,
   onNavigate,
 }: ExplorePageProps) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [isLoadingSkeleton, setIsLoadingSkeleton] = useState(false);
+  const [saveFormOpen, setSaveFormOpen] = useState(false);
+  const [customSearchName, setCustomSearchName] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
 
   const profileActive = hasActiveProfile(profile);
 
@@ -500,31 +512,156 @@ export function ExplorePage({
           </button>
         </div>
 
-        {/* Category segmented buttons */}
-        <div
-          role="group"
-          aria-label="Category filter"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {CATEGORIES.map((cat) => {
-            const active = filters.category === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => onChangeFilters({ ...filters, category: cat })}
-                className={`min-h-[40px] px-3.5 py-2 rounded-[10px] font-heading text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-[#214C3A] text-white'
-                    : 'bg-[#F7F5EF] hover:bg-[#E6EEE7] text-[#252B27] border border-[#E6E5DD]'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
+        {/* Category segmented buttons + Save this search */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Category filter"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {CATEGORIES.map((cat) => {
+              const active = filters.category === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => onChangeFilters({ ...filters, category: cat })}
+                  className={`min-h-[40px] px-3.5 py-2 rounded-[10px] font-heading text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-[#214C3A] text-white'
+                      : 'bg-[#F7F5EF] hover:bg-[#E6EEE7] text-[#252B27] border border-[#E6E5DD]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSaveFormOpen((prev) => !prev);
+              setSaveMessage('');
+            }}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-[10px] border border-[#214C3A]/30 bg-[#E6EEE7] hover:bg-[#214C3A] hover:text-white text-[#214C3A] font-heading text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors self-start sm:self-auto"
+          >
+            <BookmarkPlus className="w-4 h-4" />
+            <span>Save this search</span>
+          </button>
         </div>
+
+        {saveFormOpen && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSaveSearch(filters, customSearchName);
+              setCustomSearchName('');
+              setSaveFormOpen(false);
+              setSaveMessage('Search saved locally. View it below or on Saved Searches.');
+            }}
+            className="pt-3 border-t border-[#E6E5DD] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+          >
+            <label htmlFor="save-search-name" className="sr-only">
+              Name for saved search
+            </label>
+            <input
+              id="save-search-name"
+              type="text"
+              value={customSearchName}
+              onChange={(e) => setCustomSearchName(e.target.value)}
+              placeholder="Optional name (e.g. Fully funded Master's in Europe)..."
+              className="flex-1 min-h-[42px] px-3.5 py-2 rounded-[10px] border border-[#E6E5DD] bg-[#F7F5EF] focus:bg-white text-[14px] text-[#252B27]"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                className="min-h-[42px] px-4 py-2 rounded-[10px] bg-[#214C3A] hover:bg-[#193C2E] text-white font-heading text-[13px] font-semibold"
+              >
+                Save alert
+              </button>
+              <button
+                type="button"
+                onClick={() => setSaveFormOpen(false)}
+                className="min-h-[42px] px-3 py-2 rounded-[10px] border border-[#E6E5DD] bg-white text-[#737B74] font-heading text-[13px] font-semibold"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {saveMessage && (
+          <p className="text-[13px] font-medium text-[#287A52]">{saveMessage}</p>
+        )}
       </div>
+
+      {/* Saved searches live bar */}
+      {savedSearches.length > 0 && (
+        <section
+          aria-labelledby="explore-saved-searches-heading"
+          className="bg-white border border-[#E6E5DD] rounded-[14px] p-4 sm:p-5 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="explore-saved-searches-heading"
+              className="font-heading text-[16px] font-bold text-[#252B27]"
+            >
+              Saved searches ({savedSearches.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('saved_searches')}
+              className="text-[13px] font-heading font-semibold text-[#214C3A] hover:underline"
+            >
+              Manage all saved searches
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {savedSearches.map((item) => {
+              const liveMatches = filterAndSortOpportunities(
+                opportunities,
+                item.filters,
+                profile,
+                activity
+              ).length;
+              return (
+                <div
+                  key={item.id}
+                  className="bg-[#F7F5EF] border border-[#E6E5DD] rounded-[10px] p-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-heading text-[14px] font-bold text-[#252B27] truncate">
+                      {item.name}
+                    </p>
+                    <p className="text-[12px] text-[#737B74] tabular-nums">
+                      {liveMatches === 1 ? '1 listing matches' : `${liveMatches} listings match`} ·{' '}
+                      Saved {item.createdAt}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onApplySavedSearch(item)}
+                      className="min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white border border-[#E6E5DD] hover:border-[#214C3A] text-[#214C3A] font-heading text-[12px] font-semibold"
+                    >
+                      Open
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteSavedSearch(item.id)}
+                      aria-label={`Delete saved search ${item.name}`}
+                      className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-[10px] border border-[#E6E5DD] bg-white text-[#C44D4D] hover:bg-[#F6E9E2]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Main grid: Left filters (desktop) + Results */}
       <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr] gap-6 items-start">

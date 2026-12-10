@@ -208,11 +208,58 @@ export interface StudentProfile {
   applicationFeePreference: 'no_fee_only' | 'any' | '';
 }
 
+export type ReminderLeadTime = '7d' | '3d' | '1d' | 'none';
+
+export interface TrackerHistoryEntry {
+  id: string;
+  date: string;
+  summary: string;
+}
+
 export interface TrackedApplication {
   opportunityId: string;
   status: TrackerStatus;
   notes: string;
   updatedAt: string;
+  documentChecklist?: Record<string, boolean>;
+  reminderLeadTime?: ReminderLeadTime;
+  history?: TrackerHistoryEntry[];
+}
+
+export type VaultDocumentStatus = 'Ready' | 'In progress' | 'Not started';
+
+export interface VaultDocumentItem {
+  id: string;
+  name: string;
+  status: VaultDocumentStatus;
+  updatedAt: string;
+}
+
+export interface SavedSearch {
+  id: string;
+  name: string;
+  filters: ExploreFilters;
+  createdAt: string;
+}
+
+export type NotificationFrequency = 'Immediately' | 'Daily' | 'Weekly';
+
+export interface NotificationPreferences {
+  categories: OpportunityCategory[];
+  frequency: NotificationFrequency;
+  deadlineRemindersEnabled: boolean;
+  pauseAll: boolean;
+}
+
+export interface LocalNotification {
+  id: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  read: boolean;
+  type: 'saved_search' | 'deadline_reminder';
+  opportunityId?: string;
+  savedSearchId?: string;
 }
 
 export interface IssueReport {
@@ -245,9 +292,18 @@ export type PageRoute =
   | 'detail'
   | 'compare'
   | 'careers'
+  | 'career_detail'
+  | 'learning_hub'
   | 'dashboard'
   | 'profile'
   | 'tracker'
+  | 'notifications'
+  | 'saved_searches'
+  | 'notification_preferences'
+  | 'cv_builder'
+  | 'calendar'
+  | 'document_vault'
+  | 'student_experiences'
   | 'admin'
   | 'admin_sources'
   | 'admin_review'

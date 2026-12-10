@@ -2,12 +2,16 @@ import {
   DemoUser,
   DiscoveryCheckLog,
   IssueReport,
+  LocalNotification,
+  NotificationPreferences,
   Opportunity,
   OpportunityActivity,
   ReviewQueueItem,
+  SavedSearch,
   SourceRegistryItem,
   StudentProfile,
   TrackedApplication,
+  VaultDocumentItem,
 } from '../types';
 import { INITIAL_OPPORTUNITIES } from '../data/opportunities';
 import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from '../data/adminWorkflowData';
@@ -26,7 +30,35 @@ const KEYS = {
   sources: 'ic_admin_sources_v1',
   discoveryQueue: 'ic_discovery_queue_v1',
   reviewQueue: 'ic_review_queue_v1',
+  savedSearches: 'ic_saved_searches_v1',
+  notifications: 'ic_notifications_v1',
+  notificationPrefs: 'ic_notification_prefs_v1',
+  documentVault: 'ic_document_vault_v1',
 } as const;
+
+export const STANDARD_APPLICATION_DOCUMENTS = [
+  'CV',
+  'Academic transcript',
+  'Recommendation letter',
+  'Motivation letter',
+  'Passport',
+  'Language certificate',
+  'Portfolio',
+] as const;
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  categories: [
+    'Internships',
+    'Scholarships',
+    'Jobs',
+    'Research',
+    'Training',
+    'Competitions',
+  ],
+  frequency: 'Immediately',
+  deadlineRemindersEnabled: true,
+  pauseAll: false,
+};
 
 export const DEFAULT_PROFILE: StudentProfile = {
   hasSavedProfile: false,
@@ -124,7 +156,22 @@ export function saveSavedIds(ids: string[]): void {
 }
 
 export function loadTracker(): TrackedApplication[] {
-  return readJson<TrackedApplication[]>(KEYS.tracker, []);
+  const stored = readJson<TrackedApplication[]>(KEYS.tracker, []);
+  return stored.map((entry) => ({
+    ...entry,
+    documentChecklist: entry.documentChecklist || {},
+    reminderLeadTime: entry.reminderLeadTime || 'none',
+    history:
+      entry.history && entry.history.length > 0
+        ? entry.history
+        : [
+            {
+              id: `th-${entry.opportunityId}-init`,
+              date: entry.updatedAt || '10 Dec 2026',
+              summary: `${entry.updatedAt || '10 Dec 2026'} — Added to tracker (${entry.status})`,
+            },
+          ],
+  }));
 }
 
 export function saveTracker(items: TrackedApplication[]): void {
@@ -255,6 +302,47 @@ export function saveReviewQueue(items: ReviewQueueItem[]): void {
   writeJson(KEYS.reviewQueue, items);
 }
 
+export function loadSavedSearches(): SavedSearch[] {
+  return readJson<SavedSearch[]>(KEYS.savedSearches, []);
+}
+
+export function saveSavedSearches(items: SavedSearch[]): void {
+  writeJson(KEYS.savedSearches, items);
+}
+
+export function loadNotifications(): LocalNotification[] {
+  return readJson<LocalNotification[]>(KEYS.notifications, []);
+}
+
+export function saveNotifications(items: LocalNotification[]): void {
+  writeJson(KEYS.notifications, items);
+}
+
+export function loadNotificationPrefs(): NotificationPreferences {
+  const stored = readJson<Partial<NotificationPreferences> | null>(KEYS.notificationPrefs, null);
+  if (!stored) return DEFAULT_NOTIFICATION_PREFERENCES;
+  return {
+    ...DEFAULT_NOTIFICATION_PREFERENCES,
+    ...stored,
+    categories:
+      Array.isArray(stored.categories)
+        ? stored.categories
+        : DEFAULT_NOTIFICATION_PREFERENCES.categories,
+  };
+}
+
+export function saveNotificationPrefs(prefs: NotificationPreferences): void {
+  writeJson(KEYS.notificationPrefs, prefs);
+}
+
+export function loadDocumentVault(): VaultDocumentItem[] {
+  return readJson<VaultDocumentItem[]>(KEYS.documentVault, []);
+}
+
+export function saveDocumentVault(items: VaultDocumentItem[]): void {
+  writeJson(KEYS.documentVault, items);
+}
+
 export function calculateProfileCompletion(profile: StudentProfile): number {
   const checks = [
     Boolean(profile.university.trim()),
@@ -270,3 +358,4 @@ export function calculateProfileCompletion(profile: StudentProfile): number {
   const completed = checks.filter(Boolean).length;
   return Math.round((completed / checks.length) * 100);
 }
+

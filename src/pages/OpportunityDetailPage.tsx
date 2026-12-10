@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
@@ -9,10 +10,23 @@ import {
   Scale,
   HelpCircle,
   XCircle,
+  CheckSquare,
+  Square,
+  Languages,
 } from 'lucide-react';
-import { Opportunity, PageRoute, StudentProfile, TrackerStatus } from '../types';
+import {
+  Opportunity,
+  PageRoute,
+  StudentProfile,
+  TrackedApplication,
+  TrackerStatus,
+} from '../types';
 import { computeDeadlineInfo, REFERENCE_DATE_LABEL } from '../data/opportunities';
-import { evaluateOpportunityMatch } from '../utils/matching';
+import {
+  evaluateEligibilityChecklist,
+  evaluateOpportunityMatch,
+} from '../utils/matching';
+import { STANDARD_APPLICATION_DOCUMENTS } from '../utils/storage';
 import { OpportunityCard } from '../components/OpportunityCard';
 
 interface OpportunityDetailPageProps {
@@ -23,12 +37,15 @@ interface OpportunityDetailPageProps {
   isCompared: boolean;
   compareDisabled: boolean;
   compareIds: string[];
+  hasCompareBar?: boolean;
   trackerStatus?: TrackerStatus;
+  trackedEntry?: TrackedApplication;
   savedIds: string[];
   onBack: () => void;
   onToggleSave: (id: string) => void;
   onToggleCompare: (id: string) => void;
   onSetTrackerStatus: (id: string, status: TrackerStatus) => void;
+  onToggleTrackedDocument: (id: string, docName: string) => void;
   onOpenDetail: (id: string) => void;
   onReportIssue: (id: string) => void;
   onNavigate: (page: PageRoute) => void;
@@ -51,18 +68,29 @@ export function OpportunityDetailPage({
   isCompared,
   compareDisabled,
   compareIds,
+  hasCompareBar = false,
   trackerStatus,
+  trackedEntry,
   savedIds,
   onBack,
   onToggleSave,
   onToggleCompare,
   onSetTrackerStatus,
+  onToggleTrackedDocument,
   onOpenDetail,
   onReportIssue,
   onNavigate,
 }: OpportunityDetailPageProps) {
+  const [simpleEnglish, setSimpleEnglish] = useState(false);
+
   const deadline = computeDeadlineInfo(opportunity);
   const match = evaluateOpportunityMatch(opportunity, profile);
+  const eligibilityChecklist = evaluateEligibilityChecklist(opportunity, profile);
+
+  const docChecklist = trackedEntry?.documentChecklist || {};
+  const docsReadyCount = STANDARD_APPLICATION_DOCUMENTS.filter(
+    (doc) => Boolean(docChecklist[doc])
+  ).length;
 
   const related = allOpportunities
     .filter(
@@ -106,10 +134,21 @@ export function OpportunityDetailPage({
     ? 'View Official Website (Closed)'
     : 'Apply on Official Website';
 
+  const statusPillStyle = (status: string) => {
+    if (status === 'Eligible') return 'bg-[#E6EEE7] text-[#287A52] border-[#287A52]/25';
+    if (status === 'Not eligible') return 'bg-[#F6E9E2] text-[#C44D4D] border-[#C44D4D]/30';
+    if (status === 'Needs confirmation') return 'bg-[#F6E9E2] text-[#B7791F] border-[#B7791F]/30';
+    return 'bg-[#F7F5EF] text-[#47749A] border-[#E6E5DD]';
+  };
+
   return (
-    <div className="pt-6 sm:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12">
+    <div
+      className={`pt-6 sm:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] ${
+        hasCompareBar ? 'lg:pb-28' : 'lg:pb-12'
+      }`}
+    >
       {/* Back navigation */}
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
@@ -117,6 +156,20 @@ export function OpportunityDetailPage({
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to opportunities</span>
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={simpleEnglish}
+          onClick={() => setSimpleEnglish((prev) => !prev)}
+          className={`inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-[10px] border font-heading text-[13px] font-semibold transition-colors ${
+            simpleEnglish
+              ? 'bg-[#214C3A] border-[#214C3A] text-white'
+              : 'bg-white border-[#E6E5DD] text-[#252B27] hover:bg-[#E6EEE7]'
+          }`}
+        >
+          <Languages className="w-4 h-4" />
+          <span>Simple English</span>
         </button>
       </div>
 
@@ -232,6 +285,59 @@ export function OpportunityDetailPage({
               </div>
             </div>
           </header>
+
+          {/* Simple English Summary (Phase 13e) */}
+          {simpleEnglish && (
+            <section
+              aria-labelledby="simple-english-heading"
+              className="bg-[#E6EEE7] border border-[#214C3A]/25 rounded-[14px] p-6 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="simple-english-heading"
+                  className="font-heading text-[18px] font-bold text-[#214C3A]"
+                >
+                  Simple English summary
+                </h2>
+                <span className="text-[12px] font-heading font-semibold text-[#214C3A]">
+                  Plain-language guide
+                </span>
+              </div>
+
+              <ul className="space-y-2 text-[14px] text-[#252B27] leading-relaxed">
+                <li>
+                  <strong className="font-semibold">What it is:</strong> A{' '}
+                  {opportunity.level.toLowerCase()} programme in {opportunity.location} offered by{' '}
+                  {opportunity.org}.
+                </li>
+                <li>
+                  <strong className="font-semibold">Who can apply:</strong>{' '}
+                  {opportunity.eligibleNationalities}.
+                </li>
+                <li>
+                  <strong className="font-semibold">Money and support:</strong>{' '}
+                  {opportunity.funding}.
+                </li>
+                <li>
+                  <strong className="font-semibold">When to apply:</strong>{' '}
+                  {deadline.isClosed
+                    ? `This deadline has already closed (${opportunity.deadlineDisplay}). Keep this page only to prepare for a future round.`
+                    : deadline.isUnconfirmed
+                      ? `${opportunity.deadlineDisplay}. Check the official website to see if applications are open now.`
+                      : `Open now. Apply before ${opportunity.deadlineDisplay}.`}
+                </li>
+                <li>
+                  <strong className="font-semibold">Where to apply:</strong> Only on the official
+                  website ({opportunity.officialUrl}).
+                </li>
+              </ul>
+
+              <p className="pt-2 border-t border-[#214C3A]/15 text-[13px] font-medium text-[#252B27]">
+                Amharic and Afaan Oromoo summaries are coming later. Always check the official
+                English text before you apply.
+              </p>
+            </section>
+          )}
 
           {/* Personal Eligibility Gate & Match Guide */}
           <section className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 sm:p-7 space-y-4">
@@ -358,6 +464,49 @@ export function OpportunityDetailPage({
                   </li>
                 ))}
               </ul>
+
+              {/* Phase 10(a): Individual Eligibility Checklist */}
+              <div className="mt-6 pt-5 border-t border-[#E6E5DD] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-heading text-[16px] font-bold text-[#252B27]">
+                    Individual eligibility checklist
+                  </h3>
+                  {!match.hasProfile && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('profile')}
+                      className="text-[13px] font-heading font-semibold text-[#214C3A] hover:underline"
+                    >
+                      Set up Profile to check each item
+                    </button>
+                  )}
+                </div>
+
+                <ul className="space-y-2.5">
+                  {eligibilityChecklist.map((req) => (
+                    <li
+                      key={req.id}
+                      className="bg-[#F7F5EF] border border-[#E6E5DD] rounded-[10px] p-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-[#252B27]">
+                          {req.requirement}
+                        </p>
+                        <p className="mt-0.5 text-[13px] text-[#737B74] leading-relaxed">
+                          {req.explanation}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-[8px] border text-[12px] font-heading font-bold whitespace-nowrap shrink-0 self-start ${statusPillStyle(
+                          req.status
+                        )}`}
+                      >
+                        {req.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
 
             <div className="pt-5 border-t border-[#E6E5DD]">
@@ -381,6 +530,50 @@ export function OpportunityDetailPage({
                   </li>
                 ))}
               </ul>
+
+              {/* Phase 10(b): Personal Document Preparation Checklist synced with Tracker */}
+              <div className="mt-6 pt-5 border-t border-[#E6E5DD] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-heading text-[16px] font-bold text-[#252B27]">
+                      Your preparation checklist
+                    </h3>
+                    <p className="text-[13px] text-[#737B74]">
+                      Tick items as you prepare them — synced directly with your Application
+                      Tracker.
+                    </p>
+                  </div>
+                  <span className="font-heading text-[14px] font-bold text-[#214C3A] tabular-nums">
+                    {docsReadyCount}/{STANDARD_APPLICATION_DOCUMENTS.length} documents ready
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {STANDARD_APPLICATION_DOCUMENTS.map((docName) => {
+                    const checked = Boolean(docChecklist[docName]);
+                    return (
+                      <button
+                        key={docName}
+                        type="button"
+                        aria-pressed={checked}
+                        onClick={() => onToggleTrackedDocument(opportunity.id, docName)}
+                        className={`text-left min-h-[44px] px-3.5 py-2.5 rounded-[10px] border flex items-center gap-2.5 transition-colors ${
+                          checked
+                            ? 'bg-[#E6EEE7] border-[#214C3A]/30 text-[#214C3A]'
+                            : 'bg-[#F7F5EF] border-[#E6E5DD] text-[#252B27] hover:bg-white'
+                        }`}
+                      >
+                        {checked ? (
+                          <CheckSquare className="w-4 h-4 shrink-0 text-[#214C3A]" />
+                        ) : (
+                          <Square className="w-4 h-4 shrink-0 text-[#737B74]" />
+                        )}
+                        <span className="text-[14px] font-medium">{docName}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <div className="pt-5 border-t border-[#E6E5DD]">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Bell, Menu, X } from 'lucide-react';
 import { DemoUser, PageRoute } from '../types';
 import { CompassLogo } from './CompassLogo';
 
@@ -9,6 +9,7 @@ interface HeaderProps {
   demoUser: DemoUser | null;
   savedCount: number;
   compareCount: number;
+  unreadNotificationCount: number;
 }
 
 export function Header({
@@ -17,6 +18,7 @@ export function Header({
   demoUser,
   savedCount,
   compareCount,
+  unreadNotificationCount,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -54,7 +56,10 @@ export function Header({
           className="hidden lg:flex items-center gap-4 xl:gap-5 text-[13.5px] font-heading font-semibold"
         >
           {navItems.map((item) => {
-            const isActive = currentPage === item.page;
+            const isActive =
+              currentPage === item.page ||
+              (item.page === 'careers' &&
+                (currentPage === 'career_detail' || currentPage === 'learning_hub'));
             return (
               <button
                 key={item.page}
@@ -72,8 +77,32 @@ export function Header({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action on desktop + mobile menu trigger */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Notification Bell + Primary Action + Mobile Menu Trigger */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleNav('notifications')}
+            aria-label={
+              unreadNotificationCount > 0
+                ? `Notifications (${unreadNotificationCount} unread)`
+                : 'Notifications'
+            }
+            className={`relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[10px] border transition-colors ${
+              currentPage === 'notifications' ||
+              currentPage === 'saved_searches' ||
+              currentPage === 'notification_preferences'
+                ? 'bg-[#E6EEE7] border-[#214C3A]/30 text-[#214C3A]'
+                : 'bg-white border-[#E6E5DD] text-[#252B27] hover:bg-[#E6EEE7]'
+            }`}
+          >
+            <Bell className="w-5 h-5" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#D47A58] text-white font-heading text-[11px] font-bold flex items-center justify-center tabular-nums">
+                {unreadNotificationCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => handleNav(demoUser ? 'profile' : 'login')}
@@ -119,6 +148,55 @@ export function Header({
               );
             })}
             <div className="my-2 border-t border-[#E6E5DD]" />
+            <button
+              type="button"
+              onClick={() => handleNav('learning_hub')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              Learning Hub
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('calendar')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              Opportunity Calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('cv_builder')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              CV Builder
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('document_vault')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              Document Vault
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('notifications')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              Notifications ({unreadNotificationCount} unread)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('saved_searches')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              Saved Searches
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('student_experiences')}
+              className="w-full text-left px-3 py-3 min-h-[44px] rounded-[10px] font-heading text-[15px] font-semibold text-[#252B27] hover:bg-[#F7F5EF]"
+            >
+              Student Experiences
+            </button>
             <button
               type="button"
               onClick={() => handleNav('profile')}

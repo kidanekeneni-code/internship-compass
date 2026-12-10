@@ -6,16 +6,21 @@ import {
   ExploreFilters,
   FeedTab,
   IssueReport,
+  LocalNotification,
+  NotificationPreferences,
   Opportunity,
   OpportunityActivity,
   OpportunityCategory,
   PageRoute,
+  ReminderLeadTime,
   ReviewItemStatus,
   ReviewQueueItem,
+  SavedSearch,
   SourceRegistryItem,
   StudentProfile,
   TrackedApplication,
   TrackerStatus,
+  VaultDocumentItem,
 } from './types';
 import {
   clearProfileStorage,
@@ -24,12 +29,16 @@ import {
   loadCompareIds,
   loadDemoUser,
   loadDiscoveryQueue,
+  loadDocumentVault,
   loadFollowedOrgs,
+  loadNotificationPrefs,
+  loadNotifications,
   loadOpportunities,
   loadProfile,
   loadReports,
   loadReviewQueue,
   loadSavedIds,
+  loadSavedSearches,
   loadSources,
   loadTracker,
   resetOpportunitiesToDefault,
@@ -38,17 +47,22 @@ import {
   saveCompareIds,
   saveDemoUser,
   saveDiscoveryQueue,
+  saveDocumentVault,
   saveFollowedOrgs,
+  saveNotificationPrefs,
+  saveNotifications,
   saveOpportunities,
   saveProfile,
   saveReports,
   saveReviewQueue,
   saveSavedIds,
+  saveSavedSearches,
   saveSources,
   saveTracker,
 } from './utils/storage';
+import { computeDeadlineInfo, REFERENCE_DATE_LABEL } from './data/opportunities';
 import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from './data/adminWorkflowData';
-import { DEFAULT_FILTERS } from './utils/filtering';
+import { DEFAULT_FILTERS, filterAndSortOpportunities } from './utils/filtering';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ReportModal } from './components/ReportModal';
@@ -58,13 +72,29 @@ import { ExplorePage } from './pages/ExplorePage';
 import { OpportunityDetailPage } from './pages/OpportunityDetailPage';
 import { ComparePage } from './pages/ComparePage';
 import { CareersPage } from './pages/CareersPage';
+import { CareerDetailPage } from './pages/CareerDetailPage';
+import { LearningHubPage } from './pages/LearningHubPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TrackerPage } from './pages/TrackerPage';
+import { NotificationsPage } from './pages/NotificationsPage';
+import { SavedSearchesPage, formatSavedSearchSummary } from './pages/SavedSearchesPage';
+import { NotificationPreferencesPage } from './pages/NotificationPreferencesPage';
+import { CvBuilderPage } from './pages/CvBuilderPage';
+import { CalendarPage } from './pages/CalendarPage';
+import { DocumentVaultPage } from './pages/DocumentVaultPage';
+import { StudentExperiencesPage } from './pages/StudentExperiencesPage';
 import { AdminPage } from './pages/AdminPage';
 import { AdminSourcesPage } from './pages/AdminSourcesPage';
 import { AdminReviewQueuePage } from './pages/AdminReviewQueuePage';
 import { AuthPage } from './pages/AuthPage';
+
+function leadTimeToDays(leadTime: ReminderLeadTime): number | null {
+  if (leadTime === '7d') return 7;
+  if (leadTime === '3d') return 3;
+  if (leadTime === '1d') return 1;
+  return null;
+}
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<PageRoute>('home');
@@ -91,6 +121,16 @@ export default function App() {
     loadDiscoveryQueue()
   );
   const [reviewQueue, setReviewQueue] = useState<ReviewQueueItem[]>(() => loadReviewQueue());
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(() => loadSavedSearches());
+  const [notifications, setNotifications] = useState<LocalNotification[]>(() =>
+    loadNotifications()
+  );
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>(() =>
+    loadNotificationPrefs()
+  );
+  const [documentVault, setDocumentVault] = useState<VaultDocumentItem[]>(() =>
+    loadDocumentVault()
+  );
 
   const [filters, setFilters] = useState<ExploreFilters>(DEFAULT_FILTERS);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -99,6 +139,45 @@ export default function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [currentPage, selectedOpportunityId]);
+
+  // Evaluate real local deadline reminders when tracker or preferences update
+  useEffect(() => {
+    if (notificationPrefs.pauseAll || !notificationPrefs.deadlineRemindersEnabled) return;
+
+    const candidates: LocalNotification[] = [];
+    for (const entry of tracker) {
+      const lead = entry.reminderLeadTime || 'none';
+      const threshold = leadTimeToDays(lead);
+      if (threshold === null) continue;
+      const opp = opportunities.find((o) => o.id === entry.opportunityId);
+      if (!opp || !opp.deadlineIso) continue;
+      const dl = computeDeadlineInfo(opp);
+      if (dl.isClosed || dl.isUnconfirmed || dl.daysLeft === null) continue;
+      if (dl.daysLeft <= threshold) {
+        const dedupId = `notif-dl-${opp.id}-${lead}`;
+        candidates.push({
+          id: dedupId,
+          title: `Deadline reminder: ${opp.title}`,
+          message: `${dl.badgeText} (${opp.deadlineDisplay}) — within your ${threshold}-day reminder window.`,
+          createdAt: REFERENCE_DATE_LABEL,
+          read: false,
+          type: 'deadline_reminder',
+          opportunityId: opp.id,
+        });
+      }
+    }
+
+    if (candidates.length === 0) return;
+
+    setNotifications((prev) => {
+      const existingIds = new Set(prev.map((n) => n.id));
+      const fresh = candidates.filter((c) => !existingIds.has(c.id));
+      if (fresh.length === 0) return prev;
+      const next = [...fresh, ...prev];
+      saveNotifications(next);
+      return next;
+    });
+  }, [tracker, opportunities, notificationPrefs.pauseAll, notificationPrefs.deadlineRemindersEnabled]);
 
   const recordOpportunityActivity = (id: string, type: 'view' | 'save') => {
     setActivity((prev) => {
@@ -148,7 +227,7 @@ export default function App() {
 
   const handleNavigateCareer = (career: string) => {
     setSelectedCareer(career);
-    setCurrentPage('careers');
+    setCurrentPage('career_detail');
   };
 
   const handleNavigateFeed = (feed: FeedTab) => {
@@ -164,7 +243,10 @@ export default function App() {
       currentPage === 'home' ||
       currentPage === 'dashboard' ||
       currentPage === 'tracker' ||
-      currentPage === 'compare'
+      currentPage === 'compare' ||
+      currentPage === 'career_detail' ||
+      currentPage === 'calendar' ||
+      currentPage === 'notifications'
     ) {
       setPreviousListPage(currentPage);
     }
@@ -185,7 +267,21 @@ export default function App() {
           if (prevTracker.some((t) => t.opportunityId === id)) return prevTracker;
           const nextTracker: TrackedApplication[] = [
             ...prevTracker,
-            { opportunityId: id, status: 'Saved', notes: '', updatedAt: '2026-12-10' },
+            {
+              opportunityId: id,
+              status: 'Saved',
+              notes: '',
+              updatedAt: REFERENCE_DATE_LABEL,
+              documentChecklist: {},
+              reminderLeadTime: 'none',
+              history: [
+                {
+                  id: `th-${id}-${Date.now()}`,
+                  date: REFERENCE_DATE_LABEL,
+                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
+                },
+              ],
+            },
           ];
           saveTracker(nextTracker);
           return nextTracker;
@@ -246,16 +342,49 @@ export default function App() {
     });
 
     setTracker((prev) => {
-      const exists = prev.some((t) => t.opportunityId === opportunityId);
-      const next = exists
-        ? prev.map((t) =>
-            t.opportunityId === opportunityId
-              ? { ...t, status, updatedAt: '2026-12-10' }
-              : t
-          )
+      const existing = prev.find((t) => t.opportunityId === opportunityId);
+      const next: TrackedApplication[] = existing
+        ? prev.map((t) => {
+            if (t.opportunityId !== opportunityId) return t;
+            const prevStatus = t.status;
+            const existingHistory = t.history || [];
+            const updatedHistory =
+              prevStatus === status
+                ? existingHistory
+                : [
+                    {
+                      id: `th-${opportunityId}-${Date.now()}-${Math.random()
+                        .toString(36)
+                        .slice(2, 6)}`,
+                      date: REFERENCE_DATE_LABEL,
+                      summary: `${REFERENCE_DATE_LABEL} — Status changed from ${prevStatus} to ${status}`,
+                    },
+                    ...existingHistory,
+                  ];
+            return {
+              ...t,
+              status,
+              updatedAt: REFERENCE_DATE_LABEL,
+              history: updatedHistory,
+            };
+          })
         : [
             ...prev,
-            { opportunityId, status, notes: '', updatedAt: '2026-12-10' },
+            {
+              opportunityId,
+              status,
+              notes: '',
+              updatedAt: REFERENCE_DATE_LABEL,
+              documentChecklist: {},
+              reminderLeadTime: 'none',
+              history: [
+                {
+                  id: `th-${opportunityId}-${Date.now()}`,
+                  date: REFERENCE_DATE_LABEL,
+                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker (${status})`,
+                },
+              ],
+            },
           ];
       saveTracker(next);
       return next;
@@ -265,15 +394,123 @@ export default function App() {
   const handleUpdateTrackerNotes = (opportunityId: string, notes: string) => {
     setTracker((prev) => {
       const exists = prev.some((t) => t.opportunityId === opportunityId);
-      const next = exists
+      const next: TrackedApplication[] = exists
         ? prev.map((t) =>
             t.opportunityId === opportunityId
-              ? { ...t, notes, updatedAt: '2026-12-10' }
+              ? { ...t, notes, updatedAt: REFERENCE_DATE_LABEL }
               : t
           )
         : [
             ...prev,
-            { opportunityId, status: 'Saved' as TrackerStatus, notes, updatedAt: '2026-12-10' },
+            {
+              opportunityId,
+              status: 'Saved',
+              notes,
+              updatedAt: REFERENCE_DATE_LABEL,
+              documentChecklist: {},
+              reminderLeadTime: 'none',
+              history: [
+                {
+                  id: `th-${opportunityId}-${Date.now()}`,
+                  date: REFERENCE_DATE_LABEL,
+                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
+                },
+              ],
+            },
+          ];
+      saveTracker(next);
+      return next;
+    });
+  };
+
+  const handleToggleTrackedDocument = (opportunityId: string, docName: string) => {
+    setSavedIds((prev) => {
+      if (prev.includes(opportunityId)) return prev;
+      const next = [...prev, opportunityId];
+      saveSavedIds(next);
+      return next;
+    });
+
+    setTracker((prev) => {
+      const existing = prev.find((t) => t.opportunityId === opportunityId);
+      const next: TrackedApplication[] = existing
+        ? prev.map((t) => {
+            if (t.opportunityId !== opportunityId) return t;
+            const currentDocs = t.documentChecklist || {};
+            return {
+              ...t,
+              updatedAt: REFERENCE_DATE_LABEL,
+              documentChecklist: {
+                ...currentDocs,
+                [docName]: !currentDocs[docName],
+              },
+            };
+          })
+        : [
+            ...prev,
+            {
+              opportunityId,
+              status: 'Saved',
+              notes: '',
+              updatedAt: REFERENCE_DATE_LABEL,
+              documentChecklist: { [docName]: true },
+              reminderLeadTime: 'none',
+              history: [
+                {
+                  id: `th-${opportunityId}-${Date.now()}`,
+                  date: REFERENCE_DATE_LABEL,
+                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
+                },
+              ],
+            },
+          ];
+      saveTracker(next);
+      return next;
+    });
+  };
+
+  const handleSetReminderLeadTime = (opportunityId: string, leadTime: ReminderLeadTime) => {
+    setTracker((prev) => {
+      const existing = prev.find((t) => t.opportunityId === opportunityId);
+      const label =
+        leadTime === 'none'
+          ? 'Cleared deadline reminder'
+          : `Set deadline reminder (${leadTime.replace('d', ' days')} before deadline)`;
+      const next: TrackedApplication[] = existing
+        ? prev.map((t) =>
+            t.opportunityId === opportunityId
+              ? {
+                  ...t,
+                  reminderLeadTime: leadTime,
+                  updatedAt: REFERENCE_DATE_LABEL,
+                  history: [
+                    {
+                      id: `th-${opportunityId}-rem-${Date.now()}`,
+                      date: REFERENCE_DATE_LABEL,
+                      summary: `${REFERENCE_DATE_LABEL} — ${label}`,
+                    },
+                    ...(t.history || []),
+                  ],
+                }
+              : t
+          )
+        : [
+            ...prev,
+            {
+              opportunityId,
+              status: 'Saved',
+              notes: '',
+              updatedAt: REFERENCE_DATE_LABEL,
+              documentChecklist: {},
+              reminderLeadTime: leadTime,
+              history: [
+                {
+                  id: `th-${opportunityId}-rem-${Date.now()}`,
+                  date: REFERENCE_DATE_LABEL,
+                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker & ${label.toLowerCase()}`,
+                },
+              ],
+            },
           ];
       saveTracker(next);
       return next;
@@ -291,6 +528,83 @@ export default function App() {
       saveTracker(next);
       return next;
     });
+  };
+
+  const handleSaveSearch = (searchFilters: ExploreFilters, customName?: string) => {
+    const cleanName =
+      customName && customName.trim()
+        ? customName.trim()
+        : formatSavedSearchSummary(searchFilters);
+    const newSearch: SavedSearch = {
+      id: `srch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanName,
+      filters: { ...searchFilters },
+      createdAt: REFERENCE_DATE_LABEL,
+    };
+    const nextSearches = [newSearch, ...savedSearches];
+    setSavedSearches(nextSearches);
+    saveSavedSearches(nextSearches);
+
+    if (!notificationPrefs.pauseAll) {
+      const matchCount = filterAndSortOpportunities(
+        opportunities,
+        searchFilters,
+        profile,
+        activity
+      ).length;
+      const newNotif: LocalNotification = {
+        id: `notif-srch-${newSearch.id}`,
+        title: `Saved search created: ${cleanName}`,
+        message: `${
+          matchCount === 1 ? '1 verified listing matches' : `${matchCount} verified listings match`
+        } your saved filter set right now.`,
+        createdAt: REFERENCE_DATE_LABEL,
+        read: false,
+        type: 'saved_search',
+        savedSearchId: newSearch.id,
+      };
+      const nextNotifs = [newNotif, ...notifications];
+      setNotifications(nextNotifs);
+      saveNotifications(nextNotifs);
+    }
+  };
+
+  const handleApplySavedSearch = (search: SavedSearch) => {
+    setFilters({ ...search.filters });
+    setCurrentPage('explore');
+  };
+
+  const handleDeleteSavedSearch = (id: string) => {
+    const next = savedSearches.filter((s) => s.id !== id);
+    setSavedSearches(next);
+    saveSavedSearches(next);
+  };
+
+  const handleMarkNotificationRead = (id: string) => {
+    const next = notifications.map((n) => (n.id === id ? { ...n, read: true } : n));
+    setNotifications(next);
+    saveNotifications(next);
+  };
+
+  const handleMarkAllNotificationsRead = () => {
+    const next = notifications.map((n) => ({ ...n, read: true }));
+    setNotifications(next);
+    saveNotifications(next);
+  };
+
+  const handleClearNotifications = () => {
+    setNotifications([]);
+    saveNotifications([]);
+  };
+
+  const handleSaveNotificationPrefs = (next: NotificationPreferences) => {
+    setNotificationPrefs(next);
+    saveNotificationPrefs(next);
+  };
+
+  const handleSaveDocuments = (next: VaultDocumentItem[]) => {
+    setDocumentVault(next);
+    saveDocumentVault(next);
   };
 
   const handleSaveProfile = (nextProfile: StudentProfile) => {
@@ -414,8 +728,9 @@ export default function App() {
     new Set([...savedIds, ...tracker.map((t) => t.opportunityId)])
   ).length;
 
-  const showFloatingCompareBar =
-    compareIds.length > 0 && currentPage !== 'compare' && currentPage !== 'detail';
+  const unreadNotificationCount = notifications.filter((n) => !n.read).length;
+
+  const showFloatingCompareBar = compareIds.length > 0 && currentPage !== 'compare';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5EF] text-[#252B27]">
@@ -425,6 +740,7 @@ export default function App() {
         demoUser={demoUser}
         savedCount={trackedCount}
         compareCount={compareIds.length}
+        unreadNotificationCount={unreadNotificationCount}
       />
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-[18px] md:px-[40px]">
@@ -458,11 +774,15 @@ export default function App() {
             savedIds={savedIds}
             compareIds={compareIds}
             followedOrgIds={followedOrgIds}
+            savedSearches={savedSearches}
             profile={profile}
             activity={activity}
             onToggleSave={handleToggleSave}
             onToggleCompare={handleToggleCompare}
             onToggleFollowOrg={handleToggleFollowOrg}
+            onSaveSearch={handleSaveSearch}
+            onApplySavedSearch={handleApplySavedSearch}
+            onDeleteSavedSearch={handleDeleteSavedSearch}
             onOpenDetail={handleOpenDetail}
             onNavigate={navigate}
           />
@@ -477,15 +797,18 @@ export default function App() {
             isCompared={compareIds.includes(selectedOpportunity.id)}
             compareDisabled={compareIds.length >= 3}
             compareIds={compareIds}
+            hasCompareBar={showFloatingCompareBar}
             trackerStatus={
               tracker.find((t) => t.opportunityId === selectedOpportunity.id)?.status ||
               (savedIds.includes(selectedOpportunity.id) ? 'Saved' : undefined)
             }
+            trackedEntry={tracker.find((t) => t.opportunityId === selectedOpportunity.id)}
             savedIds={savedIds}
             onBack={() => setCurrentPage(previousListPage)}
             onToggleSave={handleToggleSave}
             onToggleCompare={handleToggleCompare}
             onSetTrackerStatus={handleSetTrackerStatus}
+            onToggleTrackedDocument={handleToggleTrackedDocument}
             onOpenDetail={handleOpenDetail}
             onReportIssue={(id) => handleOpenReport(id)}
             onNavigate={navigate}
@@ -515,6 +838,23 @@ export default function App() {
           />
         )}
 
+        {currentPage === 'career_detail' && (
+          <CareerDetailPage
+            careerName={selectedCareer}
+            opportunities={opportunities}
+            profile={profile}
+            savedIds={savedIds}
+            compareIds={compareIds}
+            onSelectCareer={setSelectedCareer}
+            onToggleSave={handleToggleSave}
+            onToggleCompare={handleToggleCompare}
+            onOpenDetail={handleOpenDetail}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'learning_hub' && <LearningHubPage onNavigate={navigate} />}
+
         {currentPage === 'dashboard' && (
           <DashboardPage
             opportunities={opportunities}
@@ -525,6 +865,9 @@ export default function App() {
             profile={profile}
             activity={activity}
             demoUser={demoUser}
+            unreadNotificationCount={unreadNotificationCount}
+            savedSearchesCount={savedSearches.length}
+            vaultDocumentCount={documentVault.length}
             onToggleSave={handleToggleSave}
             onToggleCompare={handleToggleCompare}
             onOpenDetail={handleOpenDetail}
@@ -549,11 +892,70 @@ export default function App() {
             tracker={tracker}
             onSetTrackerStatus={handleSetTrackerStatus}
             onUpdateTrackerNotes={handleUpdateTrackerNotes}
+            onToggleTrackedDocument={handleToggleTrackedDocument}
+            onSetReminderLeadTime={handleSetReminderLeadTime}
             onRemoveFromTracker={handleRemoveFromTracker}
             onToggleFollowOrg={handleToggleFollowOrg}
             onOpenDetail={handleOpenDetail}
             onNavigate={navigate}
           />
+        )}
+
+        {currentPage === 'notifications' && (
+          <NotificationsPage
+            notifications={notifications}
+            notificationsPaused={notificationPrefs.pauseAll}
+            onMarkRead={handleMarkNotificationRead}
+            onMarkAllRead={handleMarkAllNotificationsRead}
+            onClearNotifications={handleClearNotifications}
+            onOpenOpportunity={handleOpenDetail}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'saved_searches' && (
+          <SavedSearchesPage
+            savedSearches={savedSearches}
+            opportunities={opportunities}
+            profile={profile}
+            activity={activity}
+            onApplySavedSearch={handleApplySavedSearch}
+            onDeleteSavedSearch={handleDeleteSavedSearch}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'notification_preferences' && (
+          <NotificationPreferencesPage
+            preferences={notificationPrefs}
+            onSavePreferences={handleSaveNotificationPrefs}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'cv_builder' && (
+          <CvBuilderPage profile={profile} onNavigate={navigate} />
+        )}
+
+        {currentPage === 'calendar' && (
+          <CalendarPage
+            opportunities={opportunities}
+            savedIds={savedIds}
+            tracker={tracker}
+            onOpenDetail={handleOpenDetail}
+          />
+        )}
+
+        {currentPage === 'document_vault' && (
+          <DocumentVaultPage
+            documents={documentVault}
+            onSaveDocuments={handleSaveDocuments}
+            onNavigate={navigate}
+          />
+        )}
+
+        {currentPage === 'student_experiences' && (
+          <StudentExperiencesPage onNavigate={navigate} />
         )}
 
         {currentPage === 'admin' && (
@@ -620,6 +1022,7 @@ export default function App() {
         <CompareBar
           compareIds={compareIds}
           opportunities={opportunities}
+          hideOnMobile={currentPage === 'detail'}
           onOpenCompare={() => navigate('compare')}
           onClearCompare={handleClearCompare}
         />

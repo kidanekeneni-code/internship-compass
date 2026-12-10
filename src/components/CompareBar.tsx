@@ -4,6 +4,7 @@ import { Opportunity } from '../types';
 interface CompareBarProps {
   compareIds: string[];
   opportunities: Opportunity[];
+  hideOnMobile?: boolean;
   onOpenCompare: () => void;
   onClearCompare: () => void;
 }
@@ -11,6 +12,7 @@ interface CompareBarProps {
 export function CompareBar({
   compareIds,
   opportunities,
+  hideOnMobile = false,
   onOpenCompare,
   onClearCompare,
 }: CompareBarProps) {
@@ -24,7 +26,9 @@ export function CompareBar({
     <div
       role="region"
       aria-label="Scholarship comparison bar"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-36px)] max-w-[760px] bg-[#214C3A] text-white rounded-[14px] px-4 py-3 shadow-sm border border-[#193C2E] flex flex-wrap items-center justify-between gap-3"
+      className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-36px)] max-w-[760px] bg-[#214C3A] text-white rounded-[14px] px-4 py-3 shadow-sm border border-[#193C2E] ${
+        hideOnMobile ? 'hidden lg:flex' : 'flex'
+      } flex-wrap items-center justify-between gap-3`}
     >
       <div className="min-w-0 flex-1 flex items-center gap-2.5">
         <Scale className="w-5 h-5 shrink-0 text-[#E6EEE7]" aria-hidden="true" />

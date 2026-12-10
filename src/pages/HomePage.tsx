@@ -436,14 +436,24 @@ export function HomePage({
               find free learning resources.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('careers')}
-            className="inline-flex items-center gap-1.5 text-[14px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[44px]"
-          >
-            <span>Open Skill Gap Analyser</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => onNavigate('learning_hub')}
+              className="inline-flex items-center gap-1.5 text-[14px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[44px]"
+            >
+              <span>Learning Hub</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('careers')}
+              className="inline-flex items-center gap-1.5 text-[14px] font-heading font-semibold text-[#214C3A] hover:underline min-h-[44px]"
+            >
+              <span>Open Skill Gap Analyser</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -459,7 +469,7 @@ export function HomePage({
                 <p className="mt-1.5 text-[14px] leading-relaxed text-[#737B74]">{field.summary}</p>
               </div>
               <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-heading font-semibold text-[#214C3A]">
-                <span>Check {field.title} skills</span>
+                <span>Explore {field.title} guide</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </button>

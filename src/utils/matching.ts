@@ -229,6 +229,245 @@ export function evaluateEligibility(
   };
 }
 
+export interface EligibilityRequirementCheck {
+  id: string;
+  requirement: string;
+  status: EligibilityStatus;
+  explanation: string;
+}
+
+export function evaluateEligibilityChecklist(
+  opp: Opportunity,
+  profile: StudentProfile
+): EligibilityRequirementCheck[] {
+  const active = hasActiveProfile(profile);
+  const nat = profile.nationality.trim().toLowerCase();
+  const isEthiopianOrAfrican =
+    nat.includes('ethiopia') || nat.includes('african') || nat.includes('sub-saharan');
+  const { levels: effectiveLevels, source: levelSource } = inferTargetLevels(profile);
+
+  const checks: EligibilityRequirementCheck[] = [];
+
+  // 1. Nationality requirement (derived from opp.eligibleNationalities)
+  if (!active || !nat) {
+    checks.push({
+      id: 'req-nationality',
+      requirement: `Nationality: ${opp.eligibleNationalities}`,
+      status: 'Unknown',
+      explanation: 'Set your nationality in Profile to check this requirement.',
+    });
+  } else if (!isEthiopianOrAfrican) {
+    if (
+      opp.id === 'daad-phd-soil-water-jkuat-2027' ||
+      opp.id === 'sciences-po-mastercard-ethiopia-2027' ||
+      opp.id === 'daad-msc-environmental-health-jimma-2027' ||
+      opp.id === 'mastercard-partner-universities'
+    ) {
+      checks.push({
+        id: 'req-nationality',
+        requirement: `Nationality: ${opp.eligibleNationalities}`,
+        status: 'Not eligible',
+        explanation: `Your profile nationality (${profile.nationality}) is outside the Ethiopian / Sub-Saharan African eligibility stated in this listing.`,
+      });
+    } else {
+      checks.push({
+        id: 'req-nationality',
+        requirement: `Nationality: ${opp.eligibleNationalities}`,
+        status: 'Needs confirmation',
+        explanation: 'Confirm nationality eligibility directly on the official host site.',
+      });
+    }
+  } else if (
+    opp.id === 'mastercard-aau-scholars-program' ||
+    opp.id === 'mastercard-partner-universities'
+  ) {
+    checks.push({
+      id: 'req-nationality',
+      requirement: `Nationality: ${opp.eligibleNationalities}`,
+      status: 'Needs confirmation',
+      explanation:
+        'Listing criteria vary or are pending cycle verification — confirm exact nationality rules on the official portal.',
+    });
+  } else {
+    checks.push({
+      id: 'req-nationality',
+      requirement: `Nationality: ${opp.eligibleNationalities}`,
+      status: 'Eligible',
+      explanation: `Matches your saved nationality (${profile.nationality}).`,
+    });
+  }
+
+  // 2. Study level requirement (derived from opp.level / opp.studyLevels)
+  if (!active || effectiveLevels.length === 0) {
+    checks.push({
+      id: 'req-level',
+      requirement: `Study level: ${opp.level}`,
+      status: 'Unknown',
+      explanation: 'Set your target study level in Profile to check this.',
+    });
+  } else if (opp.studyLevels.includes('Check official site')) {
+    checks.push({
+      id: 'req-level',
+      requirement: `Study level: ${opp.level}`,
+      status: 'Needs confirmation',
+      explanation: 'Check the official website for eligible degree levels.',
+    });
+  } else {
+    const matchesLevel = opp.studyLevels.some((l) => effectiveLevels.includes(l));
+    if (matchesLevel) {
+      checks.push({
+        id: 'req-level',
+        requirement: `Study level: ${opp.level}`,
+        status: 'Eligible',
+        explanation:
+          levelSource === 'scholarship'
+            ? `Matches your scholarship target level (${effectiveLevels.join(', ')}).`
+            : `Matches your profile study level (${profile.currentLevel}).`,
+      });
+    } else {
+      checks.push({
+        id: 'req-level',
+        requirement: `Study level: ${opp.level}`,
+        status: 'Not eligible',
+        explanation:
+          levelSource === 'scholarship'
+            ? `This listing requires ${opp.level}, while your scholarship profile targets ${effectiveLevels.join(', ')}.`
+            : `This listing requires ${opp.level}, while your profile study level is ${profile.currentLevel}.`,
+      });
+    }
+  }
+
+  // 3. Experience / academic merit requirement (derived from opp.experienceRequirement)
+  if (opp.experienceRequirement === '2+ years work experience') {
+    if (!active || !profile.experienceTier) {
+      checks.push({
+        id: 'req-experience',
+        requirement: 'Work experience: Minimum 2 years (2,800 hours)',
+        status: 'Unknown',
+        explanation:
+          'Set your experience level in Profile to check whether you meet the 2+ years work experience requirement.',
+      });
+    } else if (profile.experienceTier === 'advanced') {
+      checks.push({
+        id: 'req-experience',
+        requirement: 'Work experience: Minimum 2 years (2,800 hours)',
+        status: 'Eligible',
+        explanation:
+          'Your profile selects Advanced / Experienced roles; confirm full 2,800+ work hours on chevening.org.',
+      });
+    } else if (profile.experienceTier === 'beginner-friendly') {
+      checks.push({
+        id: 'req-experience',
+        requirement: 'Work experience: Minimum 2 years (2,800 hours)',
+        status: 'Needs confirmation',
+        explanation:
+          'Your profile currently selects beginner-friendly roles, whereas this scholarship requires 2+ years of work experience.',
+      });
+    } else {
+      checks.push({
+        id: 'req-experience',
+        requirement: 'Work experience: Minimum 2 years (2,800 hours)',
+        status: 'Needs confirmation',
+        explanation: 'Confirm that you have at least 2 years (2,800 hours) of eligible work experience.',
+      });
+    }
+  } else if (opp.experienceRequirement === 'Academic merit') {
+    if (!active || (!profile.gpa.trim() && !profile.fieldOfStudy.trim() && !profile.scholarshipField.trim())) {
+      checks.push({
+        id: 'req-merit',
+        requirement: 'Academic background & merit requirements',
+        status: 'Unknown',
+        explanation:
+          'Add your academic field or GPA in Profile and confirm exact thresholds on the official host site.',
+      });
+    } else {
+      checks.push({
+        id: 'req-merit',
+        requirement: 'Academic background & merit requirements',
+        status: 'Needs confirmation',
+        explanation:
+          'This programme selects on academic merit — confirm exact GPA, transcript, and degree recency rules on the official website.',
+      });
+    }
+  } else {
+    checks.push({
+      id: 'req-merit',
+      requirement: 'Academic & experience criteria',
+      status: 'Needs confirmation',
+      explanation: 'Confirm specific academic and experience requirements directly on the official site.',
+    });
+  }
+
+  // 4. Listing-specific stated requirements (from opp.eligibilitySummary, never invented)
+  if (opp.id === 'sciences-po-mastercard-ethiopia-2027') {
+    const uni = profile.university.trim().toLowerCase();
+    if (!active || !uni) {
+      checks.push({
+        id: 'req-pathway-uni',
+        requirement:
+          "Ethiopian pathway: Graduates of Addis Ababa University, University of Gondar, Mekelle University, or St Mary's University (and under 35 years old)",
+        status: 'Unknown',
+        explanation:
+          "Add your university in Profile to check the Ethiopia Pathway, and confirm age under 35 on Sciences Po's website.",
+      });
+    } else if (ETHIOPIA_PATHWAY_UNIVERSITIES.some((u) => uni.includes(u))) {
+      checks.push({
+        id: 'req-pathway-uni',
+        requirement:
+          "Ethiopian pathway: Graduates of Addis Ababa University, University of Gondar, Mekelle University, or St Mary's University (and under 35 years old)",
+        status: 'Needs confirmation',
+        explanation: `Your university (${profile.university}) is one of the 4 Ethiopia Pathway universities; confirm age under 35 on Sciences Po's site.`,
+      });
+    } else {
+      checks.push({
+        id: 'req-pathway-uni',
+        requirement:
+          "Ethiopian pathway: Graduates of Addis Ababa University, University of Gondar, Mekelle University, or St Mary's University (and under 35 years old)",
+        status: 'Needs confirmation',
+        explanation: `${profile.university} is not in the 4 listed Ethiopia Pathway universities — check general African-citizen eligibility and age under 35 on Sciences Po's site.`,
+      });
+    }
+  } else if (opp.id === 'daad-phd-soil-water-jkuat-2027') {
+    checks.push({
+      id: 'req-jkuat-call',
+      requirement: 'Admission to PhD in Soil and Water Engineering at JKUAT, Kenya (2027 start)',
+      status: 'Needs confirmation',
+      explanation: 'Confirm JKUAT doctoral admission criteria, GPA, and degree recency on daad.de.',
+    });
+  } else if (opp.id === 'mastercard-aau-scholars-program') {
+    checks.push({
+      id: 'req-aau-status',
+      requirement: 'Financial barrier criterion & Addis Ababa University cycle opening',
+      status: 'Unknown',
+      explanation:
+        'Next annual opening and exact criteria are not yet confirmed — verify directly on aau.edu.et and mastercardfdn.org.',
+    });
+  } else if (opp.id === 'mastercard-partner-universities') {
+    checks.push({
+      id: 'req-partner-uni',
+      requirement:
+        'Individual partner university admission & deadlines (Edinburgh, Toronto, McGill, Arizona State, Cape Town, Makerere, KNUST, EARTH)',
+      status: 'Needs confirmation',
+      explanation:
+        'Each partner institution sets its own eligible degrees, intake levels, and deadlines.',
+    });
+  }
+
+  // 5. Explicit closed-deadline check where applicable
+  const dl = computeDeadlineInfo(opp);
+  if (dl.isClosed) {
+    checks.push({
+      id: 'req-deadline-closed',
+      requirement: `Application window (${opp.deadlineDisplay})`,
+      status: 'Not eligible',
+      explanation:
+        'This application window has already closed and is listed as a historical reference for future cycles.',
+    });
+  }
+
+  return checks;
+}
+
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()

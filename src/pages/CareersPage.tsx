@@ -331,18 +331,28 @@ export function CareersPage({
 
   return (
     <div className="pt-6 sm:pt-8 pb-14 space-y-8">
-      <div className="max-w-[760px]">
-        <p className="text-[13px] font-heading font-semibold text-[#214C3A]">
-          Career Exploration &amp; Skill Gap Analyser
-        </p>
-        <h1 className="mt-1 font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27]">
-          Explore careers and check your skill gaps
-        </h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-[#737B74]">
-          Choose a career field below, tick the foundational skills you already have, and review
-          well-known free learning platforms for the remaining skills. Your checklist saves locally
-          in your browser.
-        </p>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="max-w-[760px]">
+          <p className="text-[13px] font-heading font-semibold text-[#214C3A]">
+            Career Exploration &amp; Skill Gap Analyser
+          </p>
+          <h1 className="mt-1 font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27]">
+            Explore careers and check your skill gaps
+          </h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-[#737B74]">
+            Choose a career field below, tick the foundational skills you already have, and review
+            well-known free learning platforms for the remaining skills. Your checklist saves
+            locally in your browser.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('learning_hub')}
+          className="min-h-[44px] px-4 py-2.5 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#E6EEE7] text-[#214C3A] font-heading text-[14px] font-semibold whitespace-nowrap self-start md:self-auto"
+        >
+          Open Learning Hub
+        </button>
       </div>
 
       {/* Career Selector Tabs */}
@@ -425,11 +435,18 @@ export function CareersPage({
           <div className="pt-3 border-t border-[#E6E5DD] flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => onExploreField(activeTrack.name)}
+              onClick={() => onNavigate('career_detail')}
               className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-[10px] bg-[#214C3A] hover:bg-[#193C2E] text-white font-heading text-[14px] font-semibold"
             >
-              <span>Explore {activeTrack.name} opportunities</span>
+              <span>View {activeTrack.name} career guide</span>
               <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onExploreField(activeTrack.name)}
+              className="min-h-[44px] px-4 py-2 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#F7F5EF] text-[#252B27] font-heading text-[14px] font-semibold"
+            >
+              Explore {activeTrack.name} opportunities
             </button>
             <button
               type="button"
