@@ -64,6 +64,7 @@ export interface ChangeHistoryEntry {
 
 export interface Opportunity {
   id: string;
+  dbId?: string;
   title: string;
   category: OpportunityCategory;
   org: string;
@@ -173,6 +174,7 @@ export type OrganisationSector =
 
 export interface OrganisationToFollow {
   id: string;
+  dbId?: string;
   name: string;
   sector: OrganisationSector;
   descriptor?: string;
@@ -249,6 +251,7 @@ export interface VaultDocumentItem {
 
 export interface SavedSearch {
   id: string;
+  dbId?: string;
   name: string;
   filters: ExploreFilters;
   createdAt: string;
@@ -265,6 +268,7 @@ export interface NotificationPreferences {
 
 export interface LocalNotification {
   id: string;
+  dbId?: string;
   title: string;
   message: string;
   createdAt: string;
@@ -284,10 +288,18 @@ export interface IssueReport {
 }
 
 export interface DemoUser {
+  id?: string;
   name: string;
   email: string;
   university: string;
   signedInAt: string;
+}
+
+export interface DataSourceInfo {
+  source: 'supabase' | 'local';
+  orgCount: number;
+  oppCount: number;
+  fallbackReason?: string;
 }
 
 export interface OpportunityActivity {

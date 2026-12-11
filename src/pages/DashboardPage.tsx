@@ -15,6 +15,7 @@ import {
   DemoUser,
   Opportunity,
   OpportunityActivity,
+  OrganisationToFollow,
   PageRoute,
   StudentProfile,
   TrackedApplication,
@@ -28,6 +29,7 @@ import { OpportunityCard } from '../components/OpportunityCard';
 
 interface DashboardPageProps {
   opportunities: Opportunity[];
+  organisations?: OrganisationToFollow[];
   savedIds: string[];
   compareIds: string[];
   followedOrgIds: string[];
@@ -55,6 +57,7 @@ const TRACKER_STAGES: TrackerStatus[] = [
 
 export function DashboardPage({
   opportunities,
+  organisations = ORGANISATIONS_TO_FOLLOW,
   savedIds,
   compareIds,
   followedOrgIds,
@@ -98,7 +101,7 @@ export function DashboardPage({
     .sort((a, b) => (a.dl.daysLeft ?? 999) - (b.dl.daysLeft ?? 999));
 
   const savedOpportunities = visible.filter((o) => savedIds.includes(o.id));
-  const followedOrgs = ORGANISATIONS_TO_FOLLOW.filter((org) => followedOrgIds.includes(org.id));
+  const followedOrgs = organisations.filter((org) => followedOrgIds.includes(org.id));
 
   const stageCounts = TRACKER_STAGES.reduce(
     (acc, stage) => {

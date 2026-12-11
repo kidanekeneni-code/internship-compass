@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   Opportunity,
+  OrganisationToFollow,
   PageRoute,
   ReminderLeadTime,
   TrackedApplication,
@@ -22,6 +23,7 @@ import { STANDARD_APPLICATION_DOCUMENTS } from '../utils/storage';
 
 interface TrackerPageProps {
   opportunities: Opportunity[];
+  organisations?: OrganisationToFollow[];
   savedIds: string[];
   followedOrgIds: string[];
   tracker: TrackedApplication[];
@@ -53,6 +55,7 @@ const REMINDER_OPTIONS: { value: ReminderLeadTime; label: string }[] = [
 
 export function TrackerPage({
   opportunities,
+  organisations = ORGANISATIONS_TO_FOLLOW,
   savedIds,
   followedOrgIds,
   tracker,
@@ -103,7 +106,7 @@ export function TrackerPage({
       !trackedIds.includes(o.id)
   );
 
-  const followedOrgs = ORGANISATIONS_TO_FOLLOW.filter((o) => followedOrgIds.includes(o.id));
+  const followedOrgs = organisations.filter((o) => followedOrgIds.includes(o.id));
 
   const toggleHistory = (oppId: string) => {
     setExpandedHistory((prev) => ({ ...prev, [oppId]: !prev[oppId] }));

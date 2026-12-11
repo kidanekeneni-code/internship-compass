@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, ArrowRight, ArrowLeft, Trash2 } from 'lucide-react';
-import { PageRoute, StudentProfile } from '../types';
+import { OrganisationToFollow, PageRoute, StudentProfile } from '../types';
 import { CAREER_FIELDS, ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
 import { calculateProfileCompletion, DEFAULT_PROFILE } from '../utils/storage';
 
 interface ProfilePageProps {
   profile: StudentProfile;
+  organisations?: OrganisationToFollow[];
   onSaveProfile: (next: StudentProfile) => void;
   onClearProfile: () => void;
   onNavigate: (page: PageRoute) => void;
@@ -72,6 +73,7 @@ const STEPS = [
 
 export function ProfilePage({
   profile,
+  organisations = ORGANISATIONS_TO_FOLLOW,
   onSaveProfile,
   onClearProfile,
   onNavigate,
@@ -86,6 +88,13 @@ export function ProfilePage({
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [clearedNotice, setClearedNotice] = useState(false);
+
+  useEffect(() => {
+    setDraft({
+      ...profile,
+      nationality: profile.nationality || 'Ethiopian',
+    });
+  }, [profile]);
 
   const completion = calculateProfileCompletion(draft);
 
@@ -683,7 +692,7 @@ export function ProfilePage({
                 Ethiopian organisations you are watching
               </p>
               <div className="flex flex-wrap gap-2">
-                {ORGANISATIONS_TO_FOLLOW.map((org) => {
+                {organisations.map((org) => {
                   const selected = draft.targetOrganisations.includes(org.name);
                   return (
                     <button

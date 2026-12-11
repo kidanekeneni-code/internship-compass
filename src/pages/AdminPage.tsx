@@ -5,6 +5,7 @@ import {
   Arrangement,
   AvailabilityStatus,
   ChangeHistoryEntry,
+  DataSourceInfo,
   IssueReport,
   Opportunity,
   OpportunityCategory,
@@ -13,11 +14,12 @@ import {
   VerificationStatus,
 } from '../types';
 import { computeDeadlineInfo } from '../data/opportunities';
-import { getBackendStatus } from '../lib/backendStatus';
+import { BACKEND_STATUS_MESSAGES, getBackendStatus } from '../lib/backendStatus';
 
 interface AdminPageProps {
   opportunities: Opportunity[];
   reports: IssueReport[];
+  dataSource?: DataSourceInfo;
   onSaveOpportunities: (next: Opportunity[]) => void;
   onResetOpportunities: () => void;
   onClearReport: (reportId: string) => void;
@@ -69,6 +71,7 @@ const DEFAULT_CHECKLIST: VerificationChecklist = {
 export function AdminPage({
   opportunities,
   reports,
+  dataSource,
   onSaveOpportunities,
   onResetOpportunities,
   onClearReport,
@@ -357,16 +360,27 @@ export function AdminPage({
       {/* Backend Status Banner */}
       {(() => {
         const backendStatus = getBackendStatus();
+        const isLiveSupabase = backendStatus.connected && dataSource?.source === 'supabase';
+        const statusLabel = isLiveSupabase
+          ? BACKEND_STATUS_MESSAGES.connected
+          : BACKEND_STATUS_MESSAGES.demo;
+        const dataSourceNote = isLiveSupabase
+          ? `Data source: Supabase (${dataSource.orgCount} organisations, ${dataSource.oppCount} opportunities)`
+          : 'Data source: local demo data';
+
         return (
           <div
             role="status"
             className={`rounded-[14px] border px-4 py-3 text-[13px] font-medium flex flex-wrap items-center justify-between gap-2 ${
-              backendStatus.connected
+              isLiveSupabase
                 ? 'bg-[#E6EEE7] border-[#287A52]/25 text-[#214C3A]'
                 : 'bg-white border-[#E6E5DD] text-[#252B27]'
             }`}
           >
-            <span>{backendStatus.label}</span>
+            <span>{statusLabel}</span>
+            <span className="text-[12px] font-heading font-semibold tabular-nums">
+              {dataSourceNote}
+            </span>
           </div>
         );
       })()}

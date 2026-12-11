@@ -7,6 +7,7 @@ import {
   OpportunityActivity,
   OpportunityCategory,
   OrganisationSector,
+  OrganisationToFollow,
   PageRoute,
   SavedSearch,
   StudentProfile,
@@ -20,6 +21,7 @@ import { OrganisationFollowCard } from '../components/OrganisationFollowCard';
 interface ExplorePageProps {
   mode: 'explore' | 'scholarships' | 'internships';
   opportunities: Opportunity[];
+  organisations?: OrganisationToFollow[];
   filters: ExploreFilters;
   onChangeFilters: (next: ExploreFilters) => void;
   savedIds: string[];
@@ -132,6 +134,7 @@ const ORG_SECTORS: ('All' | OrganisationSector)[] = [
 export function ExplorePage({
   mode,
   opportunities,
+  organisations = ORGANISATIONS_TO_FOLLOW,
   filters,
   onChangeFilters,
   savedIds,
@@ -186,7 +189,7 @@ export function ExplorePage({
 
   const matchingOrgs = useMemo(() => {
     const q = filters.query.trim().toLowerCase();
-    return ORGANISATIONS_TO_FOLLOW.filter((org) => {
+    return organisations.filter((org) => {
       if (filters.location !== 'All' && filters.location !== 'Ethiopia') return false;
       if (filters.field !== 'All') {
         const target = filters.field.toLowerCase();
@@ -201,7 +204,7 @@ export function ExplorePage({
       }
       return true;
     });
-  }, [filters.query, filters.location, filters.field]);
+  }, [organisations, filters.query, filters.location, filters.field]);
 
   const orgFilteredOrgs = useMemo(() => {
     if (orgSectorFilter === 'All') return matchingOrgs;

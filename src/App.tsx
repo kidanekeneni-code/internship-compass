@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  DataSourceInfo,
   DemoUser,
   DiscoveryCheckLog,
   DiscoveryCheckResult,
@@ -11,6 +12,7 @@ import {
   Opportunity,
   OpportunityActivity,
   OpportunityCategory,
+  OrganisationToFollow,
   PageRoute,
   ReminderLeadTime,
   ReviewItemStatus,
@@ -24,6 +26,7 @@ import {
 } from './types';
 import {
   clearProfileStorage,
+  DEFAULT_PROFILE,
   loadActivity,
   loadCareerCheckedSkills,
   loadCompareIds,
@@ -41,6 +44,7 @@ import {
   loadSavedSearches,
   loadSources,
   loadTracker,
+  loadUserDeviceNotes,
   resetOpportunitiesToDefault,
   saveActivity,
   saveCareerCheckedSkills,
@@ -59,10 +63,31 @@ import {
   saveSavedSearches,
   saveSources,
   saveTracker,
+  saveUserDeviceNotes,
 } from './utils/storage';
-import { computeDeadlineInfo, REFERENCE_DATE_LABEL } from './data/opportunities';
+import {
+  computeDeadlineInfo,
+  ORGANISATIONS_TO_FOLLOW,
+  REFERENCE_DATE_LABEL,
+} from './data/opportunities';
 import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from './data/adminWorkflowData';
 import { getSessionWithFallback } from './lib/authService';
+import { loadPublicCatalog } from './lib/dataService';
+import { supabase } from './lib/supabaseClient';
+import {
+  loadUserSyncedData,
+  syncApplication,
+  syncClearNotifications,
+  syncCreateNotificationIdempotent,
+  syncCreateSavedSearch,
+  syncDeleteSavedSearch,
+  syncDocumentChecklist,
+  syncMarkAllNotificationsRead,
+  syncMarkNotificationRead,
+  syncProfileAndFollowedOrgs,
+  syncRemoveApplication,
+  syncSavedOpportunity,
+} from './lib/userSyncService';
 import { DEFAULT_FILTERS, filterAndSortOpportunities } from './utils/filtering';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -104,6 +129,21 @@ export default function App() {
   const [selectedCareer, setSelectedCareer] = useState<string>('Software Engineering');
 
   const [opportunities, setOpportunities] = useState<Opportunity[]>(() => loadOpportunities());
+  const [organisations, setOrganisations] = useState<OrganisationToFollow[]>(
+    () => ORGANISATIONS_TO_FOLLOW
+  );
+  const [dataSource, setDataSource] = useState<DataSourceInfo>(() => ({
+    source: 'local',
+    orgCount: ORGANISATIONS_TO_FOLLOW.length,
+    oppCount: loadOpportunities().length,
+  }));
+  const [supabaseUserId, setSupabaseUserId] = useState<string | null>(null);
+  const [userSyncLoaded, setUserSyncLoaded] = useState<boolean>(() => !supabase);
+  const [syncBanner, setSyncBanner] = useState<{
+    tone: 'success' | 'warning';
+    message: string;
+  } | null>(null);
+
   const [savedIds, setSavedIds] = useState<string[]>(() => loadSavedIds());
   const [compareIds, setCompareIds] = useState<string[]>(() => loadCompareIds());
   const [followedOrgIds, setFollowedOrgIds] = useState<string[]>(() => loadFollowedOrgs());
@@ -137,18 +177,93 @@ export default function App() {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportInitialId, setReportInitialId] = useState<string | undefined>(undefined);
 
+  const isSupabaseSignedIn = Boolean(supabase && supabaseUserId);
+
+  const showSyncResult = (ok: boolean, successLabel = 'Synced') => {
+    if (ok) {
+      setSyncBanner({ tone: 'success', message: successLabel });
+    } else {
+      setSyncBanner({
+        tone: 'warning',
+        message: 'Saved on this device. Could not sync yet.',
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (!syncBanner || syncBanner.tone !== 'success') return;
+    const timer = window.setTimeout(() => {
+      setSyncBanner((curr) => (curr?.tone === 'success' ? null : curr));
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [syncBanner]);
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [currentPage, selectedOpportunityId]);
 
+  // Initial load: fetch public catalog from Supabase (with silent local fallback) and hydrate active Supabase session
   useEffect(() => {
     let cancelled = false;
-    getSessionWithFallback().then((res) => {
-      if (!cancelled && res.mode === 'supabase') {
-        setDemoUser(res.user);
-        saveDemoUser(res.user);
+
+    async function bootstrap() {
+      const [catalog, sessionRes] = await Promise.all([
+        loadPublicCatalog(),
+        getSessionWithFallback(),
+      ]);
+      if (cancelled) return;
+
+      setOpportunities(catalog.opportunities);
+      setOrganisations(catalog.organisations);
+      setDataSource(catalog.dataSource);
+
+      if (sessionRes.mode === 'supabase') {
+        setDemoUser(sessionRes.user);
+        saveDemoUser(sessionRes.user);
+
+        if (sessionRes.user?.id) {
+          setSupabaseUserId(sessionRes.user.id);
+          const syncRes = await loadUserSyncedData(
+            {
+              id: sessionRes.user.id,
+              email: sessionRes.user.email,
+              name: sessionRes.user.name,
+              university: sessionRes.user.university,
+            },
+            catalog.opportunities,
+            catalog.organisations
+          );
+          if (cancelled) return;
+          if (syncRes.ok && syncRes.data) {
+            const deviceNotes = loadUserDeviceNotes(sessionRes.user.id);
+            setProfile(syncRes.data.profile);
+            setFollowedOrgIds(syncRes.data.followedOrgIds);
+            setSavedIds(syncRes.data.savedIds);
+            setTracker(
+              syncRes.data.tracker.map((entry) => ({
+                ...entry,
+                notes: deviceNotes[entry.opportunityId] ?? entry.notes,
+              }))
+            );
+            setSavedSearches(syncRes.data.savedSearches);
+            setNotifications(syncRes.data.notifications);
+          } else {
+            setSyncBanner({
+              tone: 'warning',
+              message: 'Could not load saved account data. Showing device copy.',
+            });
+          }
+        } else {
+          setSupabaseUserId(null);
+        }
       }
-    });
+
+      if (!cancelled) {
+        setUserSyncLoaded(true);
+      }
+    }
+
+    bootstrap();
     return () => {
       cancelled = true;
     };
@@ -156,6 +271,7 @@ export default function App() {
 
   // Evaluate real local deadline reminders when tracker or preferences update
   useEffect(() => {
+    if (!userSyncLoaded) return;
     if (notificationPrefs.pauseAll || !notificationPrefs.deadlineRemindersEnabled) return;
 
     const candidates: LocalNotification[] = [];
@@ -183,15 +299,63 @@ export default function App() {
 
     if (candidates.length === 0) return;
 
-    setNotifications((prev) => {
-      const existingIds = new Set(prev.map((n) => n.id));
-      const fresh = candidates.filter((c) => !existingIds.has(c.id));
-      if (fresh.length === 0) return prev;
-      const next = [...fresh, ...prev];
-      saveNotifications(next);
-      return next;
-    });
-  }, [tracker, opportunities, notificationPrefs.pauseAll, notificationPrefs.deadlineRemindersEnabled]);
+    const existingIds = new Set(notifications.map((n) => n.id));
+    const existingKeys = new Set(notifications.map((n) => `${n.title}::${n.message}`));
+    const fresh = candidates.filter(
+      (c) => !existingIds.has(c.id) && !existingKeys.has(`${c.title}::${c.message}`)
+    );
+    if (fresh.length === 0) return;
+
+    if (isSupabaseSignedIn && supabaseUserId) {
+      let cancelled = false;
+      (async () => {
+        const created: LocalNotification[] = [];
+        let anyFailed = false;
+        for (const item of fresh) {
+          const res = await syncCreateNotificationIdempotent(supabaseUserId, item);
+          if (res.ok && res.data) {
+            created.push({
+              ...item,
+              dbId: res.data.dbId,
+              read: res.data.read,
+            });
+          } else {
+            anyFailed = true;
+            created.push(item);
+          }
+        }
+        if (cancelled) return;
+        setNotifications((prev) => {
+          const ids = new Set(prev.map((n) => n.id));
+          const keys = new Set(prev.map((n) => `${n.title}::${n.message}`));
+          const unique = created.filter(
+            (c) => !ids.has(c.id) && !keys.has(`${c.title}::${c.message}`)
+          );
+          if (unique.length === 0) return prev;
+          return [...unique, ...prev];
+        });
+        if (anyFailed) {
+          showSyncResult(false);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const next = [...fresh, ...notifications];
+    setNotifications(next);
+    saveNotifications(next);
+  }, [
+    userSyncLoaded,
+    isSupabaseSignedIn,
+    supabaseUserId,
+    tracker,
+    opportunities,
+    notifications,
+    notificationPrefs.pauseAll,
+    notificationPrefs.deadlineRemindersEnabled,
+  ]);
 
   const recordOpportunityActivity = (id: string, type: 'view' | 'save') => {
     setActivity((prev) => {
@@ -270,39 +434,59 @@ export default function App() {
   };
 
   const handleToggleSave = (id: string) => {
-    setSavedIds((prev) => {
-      const exists = prev.includes(id);
-      const next = exists ? prev.filter((item) => item !== id) : [...prev, id];
-      saveSavedIds(next);
+    const exists = savedIds.includes(id);
+    const nextSavedIds = exists ? savedIds.filter((item) => item !== id) : [...savedIds, id];
+    setSavedIds(nextSavedIds);
 
-      if (!exists) {
-        recordOpportunityActivity(id, 'save');
-        setTracker((prevTracker) => {
-          if (prevTracker.some((t) => t.opportunityId === id)) return prevTracker;
-          const nextTracker: TrackedApplication[] = [
-            ...prevTracker,
+    let createdTrackerEntry: TrackedApplication | null = null;
+    if (!exists) {
+      recordOpportunityActivity(id, 'save');
+      if (!tracker.some((t) => t.opportunityId === id)) {
+        createdTrackerEntry = {
+          opportunityId: id,
+          status: 'Saved',
+          notes: '',
+          updatedAt: REFERENCE_DATE_LABEL,
+          documentChecklist: {},
+          reminderLeadTime: 'none',
+          history: [
             {
-              opportunityId: id,
-              status: 'Saved',
-              notes: '',
-              updatedAt: REFERENCE_DATE_LABEL,
-              documentChecklist: {},
-              reminderLeadTime: 'none',
-              history: [
-                {
-                  id: `th-${id}-${Date.now()}`,
-                  date: REFERENCE_DATE_LABEL,
-                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
-                },
-              ],
+              id: `th-${id}-${Date.now()}`,
+              date: REFERENCE_DATE_LABEL,
+              summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
             },
-          ];
-          saveTracker(nextTracker);
-          return nextTracker;
-        });
+          ],
+        };
+        const nextTracker = [...tracker, createdTrackerEntry];
+        setTracker(nextTracker);
+        if (!isSupabaseSignedIn) saveTracker(nextTracker);
       }
-      return next;
-    });
+    }
+
+    if (!isSupabaseSignedIn) {
+      saveSavedIds(nextSavedIds);
+      return;
+    }
+
+    const opp = opportunities.find((o) => o.id === id);
+    if (!opp?.dbId || !supabaseUserId) {
+      showSyncResult(false);
+      return;
+    }
+
+    (async () => {
+      const res = await syncSavedOpportunity(supabaseUserId, opp.dbId!, !exists);
+      if (!res.ok) {
+        showSyncResult(false);
+        return;
+      }
+      if (createdTrackerEntry) {
+        const appRes = await syncApplication(supabaseUserId, opp.dbId!, createdTrackerEntry);
+        showSyncResult(appRes.ok);
+        return;
+      }
+      showSyncResult(true);
+    })();
   };
 
   const handleToggleCompare = (id: string) => {
@@ -338,210 +522,292 @@ export default function App() {
   };
 
   const handleToggleFollowOrg = (orgId: string) => {
-    setFollowedOrgIds((prev) => {
-      const next = prev.includes(orgId)
-        ? prev.filter((id) => id !== orgId)
-        : [...prev, orgId];
-      saveFollowedOrgs(next);
-      return next;
-    });
+    const nextFollowed = followedOrgIds.includes(orgId)
+      ? followedOrgIds.filter((id) => id !== orgId)
+      : [...followedOrgIds, orgId];
+    setFollowedOrgIds(nextFollowed);
+
+    if (!isSupabaseSignedIn || !supabaseUserId || !demoUser) {
+      saveFollowedOrgs(nextFollowed);
+      return;
+    }
+
+    const followedNames = organisations
+      .filter((o) => nextFollowed.includes(o.id))
+      .map((o) => o.name);
+
+    syncProfileAndFollowedOrgs(
+      { id: supabaseUserId, email: demoUser.email },
+      profile,
+      followedNames
+    ).then((res) => showSyncResult(res.ok));
   };
 
   const handleSetTrackerStatus = (opportunityId: string, status: TrackerStatus) => {
-    setSavedIds((prev) => {
-      if (prev.includes(opportunityId)) return prev;
-      const next = [...prev, opportunityId];
-      saveSavedIds(next);
-      return next;
-    });
+    const wasSaved = savedIds.includes(opportunityId);
+    const nextSavedIds = wasSaved ? savedIds : [...savedIds, opportunityId];
+    if (!wasSaved) {
+      setSavedIds(nextSavedIds);
+      if (!isSupabaseSignedIn) saveSavedIds(nextSavedIds);
+    }
 
-    setTracker((prev) => {
-      const existing = prev.find((t) => t.opportunityId === opportunityId);
-      const next: TrackedApplication[] = existing
-        ? prev.map((t) => {
-            if (t.opportunityId !== opportunityId) return t;
-            const prevStatus = t.status;
-            const existingHistory = t.history || [];
-            const updatedHistory =
-              prevStatus === status
-                ? existingHistory
-                : [
-                    {
-                      id: `th-${opportunityId}-${Date.now()}-${Math.random()
-                        .toString(36)
-                        .slice(2, 6)}`,
-                      date: REFERENCE_DATE_LABEL,
-                      summary: `${REFERENCE_DATE_LABEL} — Status changed from ${prevStatus} to ${status}`,
-                    },
-                    ...existingHistory,
-                  ];
-            return {
-              ...t,
-              status,
-              updatedAt: REFERENCE_DATE_LABEL,
-              history: updatedHistory,
-            };
-          })
-        : [
-            ...prev,
+    const existing = tracker.find((t) => t.opportunityId === opportunityId);
+    const updatedEntry: TrackedApplication = existing
+      ? {
+          ...existing,
+          status,
+          updatedAt: REFERENCE_DATE_LABEL,
+          history:
+            existing.status === status
+              ? existing.history || []
+              : [
+                  {
+                    id: `th-${opportunityId}-${Date.now()}-${Math.random()
+                      .toString(36)
+                      .slice(2, 6)}`,
+                    date: REFERENCE_DATE_LABEL,
+                    summary: `${REFERENCE_DATE_LABEL} — Status changed from ${existing.status} to ${status}`,
+                  },
+                  ...(existing.history || []),
+                ],
+        }
+      : {
+          opportunityId,
+          status,
+          notes: '',
+          updatedAt: REFERENCE_DATE_LABEL,
+          documentChecklist: {},
+          reminderLeadTime: 'none',
+          history: [
             {
-              opportunityId,
-              status,
-              notes: '',
-              updatedAt: REFERENCE_DATE_LABEL,
-              documentChecklist: {},
-              reminderLeadTime: 'none',
-              history: [
-                {
-                  id: `th-${opportunityId}-${Date.now()}`,
-                  date: REFERENCE_DATE_LABEL,
-                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker (${status})`,
-                },
-              ],
+              id: `th-${opportunityId}-${Date.now()}`,
+              date: REFERENCE_DATE_LABEL,
+              summary: `${REFERENCE_DATE_LABEL} — Added to tracker (${status})`,
             },
-          ];
-      saveTracker(next);
-      return next;
-    });
+          ],
+        };
+
+    const nextTracker = existing
+      ? tracker.map((t) => (t.opportunityId === opportunityId ? updatedEntry : t))
+      : [...tracker, updatedEntry];
+    setTracker(nextTracker);
+
+    if (!isSupabaseSignedIn) {
+      saveTracker(nextTracker);
+      return;
+    }
+
+    const opp = opportunities.find((o) => o.id === opportunityId);
+    if (!opp?.dbId || !supabaseUserId) {
+      showSyncResult(false);
+      return;
+    }
+
+    (async () => {
+      if (!wasSaved) {
+        const saveRes = await syncSavedOpportunity(supabaseUserId, opp.dbId!, true);
+        if (!saveRes.ok) {
+          showSyncResult(false);
+          return;
+        }
+      }
+      const res = await syncApplication(supabaseUserId, opp.dbId!, updatedEntry);
+      showSyncResult(res.ok);
+    })();
   };
 
   const handleUpdateTrackerNotes = (opportunityId: string, notes: string) => {
-    setTracker((prev) => {
-      const exists = prev.some((t) => t.opportunityId === opportunityId);
-      const next: TrackedApplication[] = exists
-        ? prev.map((t) =>
-            t.opportunityId === opportunityId
-              ? { ...t, notes, updatedAt: REFERENCE_DATE_LABEL }
-              : t
-          )
-        : [
-            ...prev,
-            {
-              opportunityId,
-              status: 'Saved',
-              notes,
-              updatedAt: REFERENCE_DATE_LABEL,
-              documentChecklist: {},
-              reminderLeadTime: 'none',
-              history: [
-                {
-                  id: `th-${opportunityId}-${Date.now()}`,
-                  date: REFERENCE_DATE_LABEL,
-                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
-                },
-              ],
-            },
-          ];
+    const exists = tracker.some((t) => t.opportunityId === opportunityId);
+    const createdEntry: TrackedApplication = {
+      opportunityId,
+      status: 'Saved',
+      notes,
+      updatedAt: REFERENCE_DATE_LABEL,
+      documentChecklist: {},
+      reminderLeadTime: 'none',
+      history: [
+        {
+          id: `th-${opportunityId}-${Date.now()}`,
+          date: REFERENCE_DATE_LABEL,
+          summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
+        },
+      ],
+    };
+    const next: TrackedApplication[] = exists
+      ? tracker.map((t) =>
+          t.opportunityId === opportunityId
+            ? { ...t, notes, updatedAt: REFERENCE_DATE_LABEL }
+            : t
+        )
+      : [...tracker, createdEntry];
+    setTracker(next);
+
+    if (!isSupabaseSignedIn) {
       saveTracker(next);
-      return next;
+      return;
+    }
+
+    // applications table in supabase/schema.sql has no notes column — keep notes in per-user device storage
+    if (supabaseUserId) {
+      const notesMap: Record<string, string> = {};
+      for (const item of next) {
+        if (item.notes) notesMap[item.opportunityId] = item.notes;
+      }
+      saveUserDeviceNotes(supabaseUserId, notesMap);
+      if (!exists) {
+        const opp = opportunities.find((o) => o.id === opportunityId);
+        if (opp?.dbId) {
+          syncApplication(supabaseUserId, opp.dbId, createdEntry);
+        }
+      }
+    }
+    setSyncBanner({
+      tone: 'warning',
+      message: 'Notes saved on this device.',
     });
   };
 
   const handleToggleTrackedDocument = (opportunityId: string, docName: string) => {
-    setSavedIds((prev) => {
-      if (prev.includes(opportunityId)) return prev;
-      const next = [...prev, opportunityId];
-      saveSavedIds(next);
-      return next;
-    });
+    const wasSaved = savedIds.includes(opportunityId);
+    const nextSavedIds = wasSaved ? savedIds : [...savedIds, opportunityId];
+    if (!wasSaved) {
+      setSavedIds(nextSavedIds);
+      if (!isSupabaseSignedIn) saveSavedIds(nextSavedIds);
+    }
 
-    setTracker((prev) => {
-      const existing = prev.find((t) => t.opportunityId === opportunityId);
-      const next: TrackedApplication[] = existing
-        ? prev.map((t) => {
-            if (t.opportunityId !== opportunityId) return t;
-            const currentDocs = t.documentChecklist || {};
-            return {
-              ...t,
-              updatedAt: REFERENCE_DATE_LABEL,
-              documentChecklist: {
-                ...currentDocs,
-                [docName]: !currentDocs[docName],
-              },
-            };
-          })
-        : [
-            ...prev,
+    const existing = tracker.find((t) => t.opportunityId === opportunityId);
+    const nextDocs: Record<string, boolean> = existing
+      ? {
+          ...(existing.documentChecklist || {}),
+          [docName]: !existing.documentChecklist?.[docName],
+        }
+      : { [docName]: true };
+
+    const updatedEntry: TrackedApplication = existing
+      ? {
+          ...existing,
+          updatedAt: REFERENCE_DATE_LABEL,
+          documentChecklist: nextDocs,
+        }
+      : {
+          opportunityId,
+          status: 'Saved',
+          notes: '',
+          updatedAt: REFERENCE_DATE_LABEL,
+          documentChecklist: nextDocs,
+          reminderLeadTime: 'none',
+          history: [
             {
-              opportunityId,
-              status: 'Saved',
-              notes: '',
-              updatedAt: REFERENCE_DATE_LABEL,
-              documentChecklist: { [docName]: true },
-              reminderLeadTime: 'none',
-              history: [
-                {
-                  id: `th-${opportunityId}-${Date.now()}`,
-                  date: REFERENCE_DATE_LABEL,
-                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
-                },
-              ],
+              id: `th-${opportunityId}-${Date.now()}`,
+              date: REFERENCE_DATE_LABEL,
+              summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
             },
-          ];
-      saveTracker(next);
-      return next;
-    });
+          ],
+        };
+
+    const nextTracker = existing
+      ? tracker.map((t) => (t.opportunityId === opportunityId ? updatedEntry : t))
+      : [...tracker, updatedEntry];
+    setTracker(nextTracker);
+
+    if (!isSupabaseSignedIn) {
+      saveTracker(nextTracker);
+      return;
+    }
+
+    const opp = opportunities.find((o) => o.id === opportunityId);
+    if (!opp?.dbId || !supabaseUserId) {
+      showSyncResult(false);
+      return;
+    }
+
+    (async () => {
+      if (!existing) {
+        if (!wasSaved) await syncSavedOpportunity(supabaseUserId, opp.dbId!, true);
+        await syncApplication(supabaseUserId, opp.dbId!, updatedEntry);
+      }
+      const res = await syncDocumentChecklist(supabaseUserId, opp.dbId!, nextDocs);
+      showSyncResult(res.ok);
+    })();
   };
 
   const handleSetReminderLeadTime = (opportunityId: string, leadTime: ReminderLeadTime) => {
-    setTracker((prev) => {
-      const existing = prev.find((t) => t.opportunityId === opportunityId);
-      const label =
-        leadTime === 'none'
-          ? 'Cleared deadline reminder'
-          : `Set deadline reminder (${leadTime.replace('d', ' days')} before deadline)`;
-      const next: TrackedApplication[] = existing
-        ? prev.map((t) =>
-            t.opportunityId === opportunityId
-              ? {
-                  ...t,
-                  reminderLeadTime: leadTime,
-                  updatedAt: REFERENCE_DATE_LABEL,
-                  history: [
-                    {
-                      id: `th-${opportunityId}-rem-${Date.now()}`,
-                      date: REFERENCE_DATE_LABEL,
-                      summary: `${REFERENCE_DATE_LABEL} — ${label}`,
-                    },
-                    ...(t.history || []),
-                  ],
-                }
-              : t
-          )
-        : [
-            ...prev,
+    const existing = tracker.find((t) => t.opportunityId === opportunityId);
+    const label =
+      leadTime === 'none'
+        ? 'Cleared deadline reminder'
+        : `Set deadline reminder (${leadTime.replace('d', ' days')} before deadline)`;
+
+    const updatedEntry: TrackedApplication = existing
+      ? {
+          ...existing,
+          reminderLeadTime: leadTime,
+          updatedAt: REFERENCE_DATE_LABEL,
+          history: [
             {
-              opportunityId,
-              status: 'Saved',
-              notes: '',
-              updatedAt: REFERENCE_DATE_LABEL,
-              documentChecklist: {},
-              reminderLeadTime: leadTime,
-              history: [
-                {
-                  id: `th-${opportunityId}-rem-${Date.now()}`,
-                  date: REFERENCE_DATE_LABEL,
-                  summary: `${REFERENCE_DATE_LABEL} — Added to tracker & ${label.toLowerCase()}`,
-                },
-              ],
+              id: `th-${opportunityId}-rem-${Date.now()}`,
+              date: REFERENCE_DATE_LABEL,
+              summary: `${REFERENCE_DATE_LABEL} — ${label}`,
             },
-          ];
-      saveTracker(next);
-      return next;
-    });
+            ...(existing.history || []),
+          ],
+        }
+      : {
+          opportunityId,
+          status: 'Saved',
+          notes: '',
+          updatedAt: REFERENCE_DATE_LABEL,
+          documentChecklist: {},
+          reminderLeadTime: leadTime,
+          history: [
+            {
+              id: `th-${opportunityId}-rem-${Date.now()}`,
+              date: REFERENCE_DATE_LABEL,
+              summary: `${REFERENCE_DATE_LABEL} — Added to tracker & ${label.toLowerCase()}`,
+            },
+          ],
+        };
+
+    const nextTracker = existing
+      ? tracker.map((t) => (t.opportunityId === opportunityId ? updatedEntry : t))
+      : [...tracker, updatedEntry];
+    setTracker(nextTracker);
+
+    if (!isSupabaseSignedIn) {
+      saveTracker(nextTracker);
+      return;
+    }
+
+    const opp = opportunities.find((o) => o.id === opportunityId);
+    if (!opp?.dbId || !supabaseUserId) {
+      showSyncResult(false);
+      return;
+    }
+
+    syncApplication(supabaseUserId, opp.dbId, updatedEntry).then((res) =>
+      showSyncResult(res.ok)
+    );
   };
 
   const handleRemoveFromTracker = (opportunityId: string) => {
-    setSavedIds((prev) => {
-      const next = prev.filter((id) => id !== opportunityId);
-      saveSavedIds(next);
-      return next;
-    });
-    setTracker((prev) => {
-      const next = prev.filter((t) => t.opportunityId !== opportunityId);
-      saveTracker(next);
-      return next;
-    });
+    const nextSavedIds = savedIds.filter((id) => id !== opportunityId);
+    const nextTracker = tracker.filter((t) => t.opportunityId !== opportunityId);
+    setSavedIds(nextSavedIds);
+    setTracker(nextTracker);
+
+    if (!isSupabaseSignedIn) {
+      saveSavedIds(nextSavedIds);
+      saveTracker(nextTracker);
+      return;
+    }
+
+    const opp = opportunities.find((o) => o.id === opportunityId);
+    if (!opp?.dbId || !supabaseUserId) {
+      showSyncResult(false);
+      return;
+    }
+
+    syncRemoveApplication(supabaseUserId, opp.dbId).then((res) => showSyncResult(res.ok));
   };
 
   const handleSaveSearch = (searchFilters: ExploreFilters, customName?: string) => {
@@ -549,16 +815,17 @@ export default function App() {
       customName && customName.trim()
         ? customName.trim()
         : formatSavedSearchSummary(searchFilters);
+    const localTempId = `srch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const newSearch: SavedSearch = {
-      id: `srch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: localTempId,
       name: cleanName,
       filters: { ...searchFilters },
       createdAt: REFERENCE_DATE_LABEL,
     };
     const nextSearches = [newSearch, ...savedSearches];
     setSavedSearches(nextSearches);
-    saveSavedSearches(nextSearches);
 
+    let newNotif: LocalNotification | null = null;
     if (!notificationPrefs.pauseAll) {
       const matchCount = filterAndSortOpportunities(
         opportunities,
@@ -566,7 +833,7 @@ export default function App() {
         profile,
         activity
       ).length;
-      const newNotif: LocalNotification = {
+      newNotif = {
         id: `notif-srch-${newSearch.id}`,
         title: `Saved search created: ${cleanName}`,
         message: `${
@@ -579,8 +846,44 @@ export default function App() {
       };
       const nextNotifs = [newNotif, ...notifications];
       setNotifications(nextNotifs);
-      saveNotifications(nextNotifs);
+      if (!isSupabaseSignedIn) saveNotifications(nextNotifs);
     }
+
+    if (!isSupabaseSignedIn) {
+      saveSavedSearches(nextSearches);
+      return;
+    }
+
+    if (!supabaseUserId) {
+      showSyncResult(false);
+      return;
+    }
+
+    (async () => {
+      const searchRes = await syncCreateSavedSearch(supabaseUserId, searchFilters);
+      if (searchRes.ok && searchRes.data?.dbId) {
+        setSavedSearches((prev) =>
+          prev.map((s) => (s.id === localTempId ? { ...s, dbId: searchRes.data!.dbId } : s))
+        );
+      }
+
+      let notifOk = true;
+      if (newNotif) {
+        const notifRes = await syncCreateNotificationIdempotent(supabaseUserId, newNotif);
+        notifOk = notifRes.ok;
+        if (notifRes.ok && notifRes.data) {
+          setNotifications((prev) =>
+            prev.map((n) =>
+              n.id === newNotif!.id
+                ? { ...n, dbId: notifRes.data!.dbId, read: notifRes.data!.read }
+                : n
+            )
+          );
+        }
+      }
+
+      showSyncResult(searchRes.ok && notifOk);
+    })();
   };
 
   const handleApplySavedSearch = (search: SavedSearch) => {
@@ -589,26 +892,64 @@ export default function App() {
   };
 
   const handleDeleteSavedSearch = (id: string) => {
+    const target = savedSearches.find((s) => s.id === id);
     const next = savedSearches.filter((s) => s.id !== id);
     setSavedSearches(next);
-    saveSavedSearches(next);
+
+    if (!isSupabaseSignedIn) {
+      saveSavedSearches(next);
+      return;
+    }
+
+    if (!supabaseUserId || !target) {
+      showSyncResult(false);
+      return;
+    }
+
+    syncDeleteSavedSearch(supabaseUserId, target).then((res) => showSyncResult(res.ok));
   };
 
   const handleMarkNotificationRead = (id: string) => {
+    const target = notifications.find((n) => n.id === id);
     const next = notifications.map((n) => (n.id === id ? { ...n, read: true } : n));
     setNotifications(next);
-    saveNotifications(next);
+
+    if (!isSupabaseSignedIn) {
+      saveNotifications(next);
+      return;
+    }
+
+    if (!supabaseUserId || !target) return;
+    syncMarkNotificationRead(supabaseUserId, target).then((res) => {
+      if (!res.ok) showSyncResult(false);
+    });
   };
 
   const handleMarkAllNotificationsRead = () => {
     const next = notifications.map((n) => ({ ...n, read: true }));
     setNotifications(next);
-    saveNotifications(next);
+
+    if (!isSupabaseSignedIn) {
+      saveNotifications(next);
+      return;
+    }
+
+    if (!supabaseUserId) return;
+    syncMarkAllNotificationsRead(supabaseUserId).then((res) => {
+      if (!res.ok) showSyncResult(false);
+    });
   };
 
   const handleClearNotifications = () => {
     setNotifications([]);
-    saveNotifications([]);
+
+    if (!isSupabaseSignedIn) {
+      saveNotifications([]);
+      return;
+    }
+
+    if (!supabaseUserId) return;
+    syncClearNotifications(supabaseUserId).then((res) => showSyncResult(res.ok));
   };
 
   const handleSaveNotificationPrefs = (next: NotificationPreferences) => {
@@ -623,12 +964,40 @@ export default function App() {
 
   const handleSaveProfile = (nextProfile: StudentProfile) => {
     setProfile(nextProfile);
-    saveProfile(nextProfile);
+
+    if (!isSupabaseSignedIn || !supabaseUserId || !demoUser) {
+      saveProfile(nextProfile);
+      return;
+    }
+
+    const followedNames = organisations
+      .filter((o) => followedOrgIds.includes(o.id))
+      .map((o) => o.name);
+
+    syncProfileAndFollowedOrgs(
+      { id: supabaseUserId, email: demoUser.email },
+      nextProfile,
+      followedNames
+    ).then((res) => showSyncResult(res.ok));
   };
 
   const handleClearProfile = () => {
-    const reset = clearProfileStorage();
-    setProfile(reset);
+    if (!isSupabaseSignedIn || !supabaseUserId || !demoUser) {
+      const reset = clearProfileStorage();
+      setProfile(reset);
+      return;
+    }
+
+    setProfile(DEFAULT_PROFILE);
+    const followedNames = organisations
+      .filter((o) => followedOrgIds.includes(o.id))
+      .map((o) => o.name);
+
+    syncProfileAndFollowedOrgs(
+      { id: supabaseUserId, email: demoUser.email },
+      DEFAULT_PROFILE,
+      followedNames
+    ).then((res) => showSyncResult(res.ok));
   };
 
   const handleSaveOpportunities = (next: Opportunity[]) => {
@@ -698,11 +1067,59 @@ export default function App() {
   const handleLogin = (user: DemoUser) => {
     setDemoUser(user);
     saveDemoUser(user);
+    setSyncBanner(null);
+
+    if (supabase && user.id) {
+      setSupabaseUserId(user.id);
+      setUserSyncLoaded(false);
+
+      loadUserSyncedData(
+        {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          university: user.university,
+        },
+        opportunities,
+        organisations
+      ).then((syncRes) => {
+        if (syncRes.ok && syncRes.data) {
+          const deviceNotes = loadUserDeviceNotes(user.id);
+          setProfile(syncRes.data.profile);
+          setFollowedOrgIds(syncRes.data.followedOrgIds);
+          setSavedIds(syncRes.data.savedIds);
+          setTracker(
+            syncRes.data.tracker.map((entry) => ({
+              ...entry,
+              notes: deviceNotes[entry.opportunityId] ?? entry.notes,
+            }))
+          );
+          setSavedSearches(syncRes.data.savedSearches);
+          setNotifications(syncRes.data.notifications);
+        } else {
+          setSyncBanner({
+            tone: 'warning',
+            message: 'Could not load saved account data. Showing device copy.',
+          });
+        }
+        setUserSyncLoaded(true);
+      });
+    }
   };
 
   const handleLogout = () => {
+    setSupabaseUserId(null);
     setDemoUser(null);
     saveDemoUser(null);
+    setSyncBanner(null);
+    // Restore untouched signed-out localStorage state
+    setSavedIds(loadSavedIds());
+    setTracker(loadTracker());
+    setFollowedOrgIds(loadFollowedOrgs());
+    setProfile(loadProfile());
+    setSavedSearches(loadSavedSearches());
+    setNotifications(loadNotifications());
+    setUserSyncLoaded(true);
   };
 
   const handleOpenReport = (opportunityId?: string) => {
@@ -758,6 +1175,27 @@ export default function App() {
       />
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-[18px] md:px-[40px]">
+        {syncBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mt-4 rounded-[12px] border px-4 py-2.5 text-[13px] font-medium flex items-center justify-between gap-3 ${
+              syncBanner.tone === 'success'
+                ? 'bg-[#E6EEE7] border-[#287A52]/25 text-[#214C3A]'
+                : 'bg-[#F6E9E2] border-[#D47A58]/40 text-[#9E4E30]'
+            }`}
+          >
+            <span>{syncBanner.message}</span>
+            <button
+              type="button"
+              onClick={() => setSyncBanner(null)}
+              className="text-[12px] font-heading font-semibold underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {currentPage === 'home' && (
           <HomePage
             opportunities={opportunities}
@@ -783,6 +1221,7 @@ export default function App() {
           <ExplorePage
             mode={currentPage}
             opportunities={opportunities}
+            organisations={organisations}
             filters={filters}
             onChangeFilters={setFilters}
             savedIds={savedIds}
@@ -856,6 +1295,7 @@ export default function App() {
           <CareerDetailPage
             careerName={selectedCareer}
             opportunities={opportunities}
+            organisations={organisations}
             profile={profile}
             savedIds={savedIds}
             compareIds={compareIds}
@@ -872,6 +1312,7 @@ export default function App() {
         {currentPage === 'dashboard' && (
           <DashboardPage
             opportunities={opportunities}
+            organisations={organisations}
             savedIds={savedIds}
             compareIds={compareIds}
             followedOrgIds={followedOrgIds}
@@ -892,6 +1333,7 @@ export default function App() {
         {currentPage === 'profile' && (
           <ProfilePage
             profile={profile}
+            organisations={organisations}
             onSaveProfile={handleSaveProfile}
             onClearProfile={handleClearProfile}
             onNavigate={navigate}
@@ -901,6 +1343,7 @@ export default function App() {
         {currentPage === 'tracker' && (
           <TrackerPage
             opportunities={opportunities}
+            organisations={organisations}
             savedIds={savedIds}
             followedOrgIds={followedOrgIds}
             tracker={tracker}
@@ -976,6 +1419,7 @@ export default function App() {
           <AdminPage
             opportunities={opportunities}
             reports={reports}
+            dataSource={dataSource}
             onSaveOpportunities={handleSaveOpportunities}
             onResetOpportunities={handleResetOpportunities}
             onClearReport={handleClearReport}
@@ -988,6 +1432,7 @@ export default function App() {
             sources={sources}
             discoveryQueue={discoveryQueue}
             opportunities={opportunities}
+            dataSource={dataSource}
             onRunSourceCheck={handleRunSourceCheck}
             onResetSources={handleResetSources}
             onNavigate={navigate}

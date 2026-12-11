@@ -343,6 +343,14 @@ export function saveDocumentVault(items: VaultDocumentItem[]): void {
   writeJson(KEYS.documentVault, items);
 }
 
+export function loadUserDeviceNotes(userId: string): Record<string, string> {
+  return readJson<Record<string, string>>(`ic_user_notes_${userId}_v1`, {});
+}
+
+export function saveUserDeviceNotes(userId: string, notesByOppId: Record<string, string>): void {
+  writeJson(`ic_user_notes_${userId}_v1`, notesByOppId);
+}
+
 export function calculateProfileCompletion(profile: StudentProfile): number {
   const checks = [
     Boolean(profile.university.trim()),

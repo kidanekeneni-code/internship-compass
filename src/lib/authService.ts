@@ -23,7 +23,8 @@ export interface SignInInput {
 
 function toDemoUserFromMetadata(
   email: string,
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, unknown>,
+  id?: string
 ): DemoUser {
   const metaName =
     typeof metadata?.full_name === 'string' && metadata.full_name.trim()
@@ -34,6 +35,7 @@ function toDemoUserFromMetadata(
       ? metadata.university.trim()
       : 'Ethiopian University';
   return {
+    id,
     name: metaName,
     email,
     university: metaUni,
@@ -71,7 +73,11 @@ export async function signUpWithFallback(input: SignUpInput): Promise<AuthAction
     }
 
     const userRecord = data.user
-      ? toDemoUserFromMetadata(data.user.email || cleanedEmail, data.user.user_metadata)
+      ? toDemoUserFromMetadata(
+          data.user.email || cleanedEmail,
+          data.user.user_metadata,
+          data.user.id
+        )
       : null;
 
     if (userRecord && data.session) {
@@ -119,7 +125,11 @@ export async function signInWithFallback(input: SignInInput): Promise<AuthAction
     }
 
     const userRecord = data.user
-      ? toDemoUserFromMetadata(data.user.email || cleanedEmail, data.user.user_metadata)
+      ? toDemoUserFromMetadata(
+          data.user.email || cleanedEmail,
+          data.user.user_metadata,
+          data.user.id
+        )
       : null;
     if (userRecord) {
       saveDemoUser(userRecord);
@@ -158,7 +168,8 @@ export async function getSessionWithFallback(): Promise<AuthActionResult> {
     }
     const userRecord = toDemoUserFromMetadata(
       data.session.user.email || '',
-      data.session.user.user_metadata
+      data.session.user.user_metadata,
+      data.session.user.id
     );
     return { mode: 'supabase', user: userRecord };
   }

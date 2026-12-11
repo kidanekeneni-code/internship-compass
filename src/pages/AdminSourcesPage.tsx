@@ -8,6 +8,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  DataSourceInfo,
   DiscoveryCheckLog,
   DiscoveryCheckResult,
   Opportunity,
@@ -16,12 +17,13 @@ import {
   SourceRegistryItem,
 } from '../types';
 import { INITIAL_OPPORTUNITIES } from '../data/opportunities';
-import { getBackendStatus } from '../lib/backendStatus';
+import { BACKEND_STATUS_MESSAGES, getBackendStatus } from '../lib/backendStatus';
 
 interface AdminSourcesPageProps {
   sources: SourceRegistryItem[];
   discoveryQueue: DiscoveryCheckLog[];
   opportunities: Opportunity[];
+  dataSource?: DataSourceInfo;
   onRunSourceCheck: (
     sourceId: string,
     result: DiscoveryCheckResult,
@@ -57,6 +59,7 @@ export function AdminSourcesPage({
   sources,
   discoveryQueue,
   opportunities,
+  dataSource,
   onRunSourceCheck,
   onResetSources,
   onNavigate,
@@ -121,16 +124,27 @@ export function AdminSourcesPage({
       {/* Backend Status Banner */}
       {(() => {
         const backendStatus = getBackendStatus();
+        const isLiveSupabase = backendStatus.connected && dataSource?.source === 'supabase';
+        const statusLabel = isLiveSupabase
+          ? BACKEND_STATUS_MESSAGES.connected
+          : BACKEND_STATUS_MESSAGES.demo;
+        const dataSourceNote = isLiveSupabase
+          ? `Data source: Supabase (${dataSource.orgCount} organisations, ${dataSource.oppCount} opportunities)`
+          : 'Data source: local demo data';
+
         return (
           <div
             role="status"
-            className={`rounded-[14px] border px-4 py-3 text-[13px] font-medium ${
-              backendStatus.connected
+            className={`rounded-[14px] border px-4 py-3 text-[13px] font-medium flex flex-wrap items-center justify-between gap-2 ${
+              isLiveSupabase
                 ? 'bg-[#E6EEE7] border-[#287A52]/25 text-[#214C3A]'
                 : 'bg-white border-[#E6E5DD] text-[#252B27]'
             }`}
           >
-            {backendStatus.label}
+            <span>{statusLabel}</span>
+            <span className="text-[12px] font-heading font-semibold tabular-nums">
+              {dataSourceNote}
+            </span>
           </div>
         );
       })()}

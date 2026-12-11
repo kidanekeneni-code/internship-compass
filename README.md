@@ -61,3 +61,11 @@ NOT deployed. There is no live site yet. The app lives in Google AI Studio: http
 
 - No secrets, API keys or passwords are in this repository. `.env.example` contains placeholders only.
 - Data is stored locally in the browser (`localStorage`) in Demo mode until a Supabase project is connected.
+
+
+## Data wiring
+
+- Reads from Supabase: when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set, the app fetches organisations and opportunities from Supabase on load and uses them across Home, Explore/Search, Scholarships, Internships, detail pages, feeds, comparison, calendar and Admin counts. Database rows are merged with the local rich details (eligibility, documents, application steps, change history) matched by title, so no detail is lost. Admin shows the real fetched counts, for example Data source: Supabase (32 organisations, 6 opportunities).
+- Syncs for signed-in users: profile/preferences (including followed organisation names), saved opportunities, tracker status/reminders/history, document checklists, saved searches and notifications are written to Supabase under Row Level Security own-row policies, and loaded again on sign-in. Synced is only shown when a write actually succeeds; if a write fails the local copy is kept with a Saved on this device. Could not sync yet. message.
+- Stays local: signed-out/demo use keeps working in localStorage (saves, follows, tracker, checklists, saved searches, notifications, preferences). Signed-out data is not auto-uploaded on sign-in and is not deleted on sign-in/sign-out. If Supabase is unreachable or keys are missing, the app falls back to local demo data and Admin shows Demo mode with Data source: local demo data.
+- Still left: email alerts, the discovery worker, and file uploads.

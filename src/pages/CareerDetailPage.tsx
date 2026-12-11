@@ -1,12 +1,13 @@
 import { ArrowLeft, ArrowRight, BookOpen, Compass } from 'lucide-react';
 import { CAREER_DETAILS } from '../data/careerData';
 import { computeDeadlineInfo, ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
-import { Opportunity, PageRoute, StudentProfile } from '../types';
+import { Opportunity, OrganisationToFollow, PageRoute, StudentProfile } from '../types';
 import { OpportunityCard } from '../components/OpportunityCard';
 
 interface CareerDetailPageProps {
   careerName: string;
   opportunities: Opportunity[];
+  organisations?: OrganisationToFollow[];
   profile: StudentProfile;
   savedIds: string[];
   compareIds: string[];
@@ -20,6 +21,7 @@ interface CareerDetailPageProps {
 export function CareerDetailPage({
   careerName,
   opportunities,
+  organisations = ORGANISATIONS_TO_FOLLOW,
   profile,
   savedIds,
   compareIds,
@@ -44,7 +46,7 @@ export function CareerDetailPage({
     .map((id) => visibleOpportunities.find((o) => o.id === id))
     .filter((o): o is Opportunity => Boolean(o));
 
-  const matchingOrgs = ORGANISATIONS_TO_FOLLOW.filter((org) =>
+  const matchingOrgs = organisations.filter((org) =>
     org.fields.some((f) => f.toLowerCase() === career.name.toLowerCase())
   );
 
