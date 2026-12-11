@@ -6,6 +6,7 @@ import {
   Opportunity,
   OpportunityActivity,
   OpportunityCategory,
+  OrganisationSector,
   PageRoute,
   SavedSearch,
   StudentProfile,
@@ -116,6 +117,18 @@ const DEADLINE_OPTIONS = [
 ];
 const VERIFICATION_OPTIONS = ['All', 'Verified', 'Verification pending'];
 
+const ORG_SECTORS: ('All' | OrganisationSector)[] = [
+  'All',
+  'Banking',
+  'Fintech',
+  'Technology',
+  'International/NGO',
+  'Manufacturing',
+  'Telecom',
+  'Aviation',
+  'Development',
+];
+
 export function ExplorePage({
   mode,
   opportunities,
@@ -141,6 +154,7 @@ export function ExplorePage({
   const [saveFormOpen, setSaveFormOpen] = useState(false);
   const [customSearchName, setCustomSearchName] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+  const [orgSectorFilter, setOrgSectorFilter] = useState<'All' | OrganisationSector>('All');
 
   const profileActive = hasActiveProfile(profile);
 
@@ -181,12 +195,28 @@ export function ExplorePage({
       if (q) {
         const inName = org.name.toLowerCase().includes(q);
         const inSector = org.sector.toLowerCase().includes(q);
+        const inDescriptor = org.descriptor ? org.descriptor.toLowerCase().includes(q) : false;
         const inFields = org.fields.some((f) => f.toLowerCase().includes(q));
-        if (!inName && !inSector && !inFields) return false;
+        if (!inName && !inSector && !inDescriptor && !inFields) return false;
       }
       return true;
     });
   }, [filters.query, filters.location, filters.field]);
+
+  const orgFilteredOrgs = useMemo(() => {
+    if (orgSectorFilter === 'All') return matchingOrgs;
+    return matchingOrgs.filter((org) => org.sector === orgSectorFilter);
+  }, [matchingOrgs, orgSectorFilter]);
+
+  const sectorCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: matchingOrgs.length };
+    for (const sector of ORG_SECTORS) {
+      if (sector !== 'All') {
+        counts[sector] = matchingOrgs.filter((org) => org.sector === sector).length;
+      }
+    }
+    return counts;
+  }, [matchingOrgs]);
 
   const showOrganisationsSection =
     (mode === 'internships' || filters.category === 'Internships' || filters.category === 'All') &&
@@ -220,6 +250,7 @@ export function ExplorePage({
   };
 
   const clearAllFilters = () => {
+    setOrgSectorFilter('All');
     onChangeFilters({
       ...DEFAULT_FILTERS,
       category: mode === 'scholarships' ? 'Scholarships' : mode === 'internships' ? 'Internships' : 'All',
@@ -690,8 +721,10 @@ export function ExplorePage({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-[14px] font-medium text-[#252B27] tabular-nums">
               {results.length === 1 ? '1 opportunity' : `${results.length} opportunities`}
-              {showOrganisationsSection && matchingOrgs.length > 0
-                ? ` · ${matchingOrgs.length} organisations to follow`
+              {showOrganisationsSection && orgFilteredOrgs.length > 0
+                ? ` · ${orgFilteredOrgs.length} ${
+                    orgFilteredOrgs.length === 1 ? 'organisation' : 'organisations'
+                  } to follow`
                 : ''}
             </p>
 
@@ -806,28 +839,81 @@ export function ExplorePage({
               {showOrganisationsSection && matchingOrgs.length > 0 && (
                 <section aria-labelledby="orgs-follow-heading" className="pt-6 space-y-4">
                   <div className="border-t border-[#E6E5DD] pt-6">
-                    <h2
-                      id="orgs-follow-heading"
-                      className="font-heading text-[20px] font-bold text-[#252B27]"
-                    >
-                      Organisations to follow
-                    </h2>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2
+                        id="orgs-follow-heading"
+                        className="font-heading text-[20px] font-bold text-[#252B27]"
+                      >
+                        Organisations to follow ({orgFilteredOrgs.length})
+                      </h2>
+                      {orgSectorFilter !== 'All' && (
+                        <button
+                          type="button"
+                          onClick={() => setOrgSectorFilter('All')}
+                          className="text-[13px] font-heading font-semibold text-[#214C3A] hover:underline"
+                        >
+                          Show all {matchingOrgs.length} organisations
+                        </button>
+                      )}
+                    </div>
                     <p className="mt-1 text-[14px] text-[#737B74]">
                       No verified open internship from these Ethiopian organisations right now.
                       Follow any organisation to keep track of future openings.
                     </p>
+
+                    {/* Sector filter buttons */}
+                    <div
+                      role="group"
+                      aria-label="Filter organisations by sector"
+                      className="mt-4 flex flex-wrap gap-2"
+                    >
+                      {ORG_SECTORS.map((sector) => {
+                        const isActive = orgSectorFilter === sector;
+                        const count = sectorCounts[sector] ?? 0;
+                        return (
+                          <button
+                            key={sector}
+                            type="button"
+                            onClick={() => setOrgSectorFilter(sector)}
+                            aria-pressed={isActive}
+                            className={`min-h-[40px] px-3 py-1.5 rounded-[10px] border text-[13px] font-heading font-semibold transition-colors tabular-nums ${
+                              isActive
+                                ? 'bg-[#214C3A] text-white border-[#214C3A]'
+                                : 'bg-white text-[#252B27] border-[#E6E5DD] hover:border-[#214C3A]'
+                            }`}
+                          >
+                            {sector} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {matchingOrgs.map((org) => (
-                      <OrganisationFollowCard
-                        key={org.id}
-                        org={org}
-                        isFollowing={followedOrgIds.includes(org.id)}
-                        onToggleFollow={onToggleFollowOrg}
-                      />
-                    ))}
-                  </div>
+                  {orgFilteredOrgs.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {orgFilteredOrgs.map((org) => (
+                        <OrganisationFollowCard
+                          key={org.id}
+                          org={org}
+                          isFollowing={followedOrgIds.includes(org.id)}
+                          onToggleFollow={onToggleFollowOrg}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-6 text-center space-y-3">
+                      <p className="text-[14px] text-[#737B74]">
+                        No organisations in {orgSectorFilter} match your current search or filters.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setOrgSectorFilter('All')}
+                        className="min-h-[40px] px-4 py-2 rounded-[10px] bg-[#214C3A] text-white font-heading text-[13px] font-semibold"
+                      >
+                        Show all sectors
+                      </button>
+                    </div>
+                  )}
                 </section>
               )}
             </>

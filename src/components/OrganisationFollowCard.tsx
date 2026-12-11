@@ -1,4 +1,4 @@
-import { Bell, Check } from 'lucide-react';
+import { Bell, Check, ExternalLink } from 'lucide-react';
 import { OrganisationToFollow } from '../types';
 
 interface OrganisationFollowCardProps {
@@ -17,6 +17,12 @@ export function OrganisationFollowCard({
       <div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#737B74]">
           <span className="font-medium text-[#214C3A]">{org.sector}</span>
+          {org.descriptor && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{org.descriptor}</span>
+            </>
+          )}
           <span aria-hidden="true">·</span>
           <span>{org.location}</span>
         </div>
@@ -24,7 +30,20 @@ export function OrganisationFollowCard({
         <h3 className="mt-1.5 font-heading text-[18px] font-bold text-[#252B27]">{org.name}</h3>
 
         <p className="mt-2 text-[13px] text-[#737B74]">
-          Focus areas: <span className="text-[#252B27]">{org.fields.join(', ')}</span>
+          Official website:{' '}
+          {org.officialUrl ? (
+            <a
+              href={org.officialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#214C3A] font-medium hover:underline inline-flex items-center gap-1 break-all"
+            >
+              <span>{org.officialUrl}</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            </a>
+          ) : (
+            <span className="text-[#252B27] font-medium">Check official site</span>
+          )}
         </p>
 
         <p className="mt-3 text-[14px] leading-relaxed text-[#252B27]/85 bg-[#F7F5EF] border border-[#E6E5DD] rounded-[10px] p-3">
@@ -34,7 +53,7 @@ export function OrganisationFollowCard({
 
       <div className="flex items-center justify-between gap-3 pt-1">
         <span className="text-[12px] text-[#737B74]">
-          {isFollowing ? 'Local alert saved' : 'Get alerted when verified roles open'}
+          {isFollowing ? 'Local alert saved' : 'Follow for verified openings'}
         </span>
         <button
           type="button"

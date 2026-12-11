@@ -161,12 +161,24 @@ export interface ReviewQueueItem {
   fields: ExtractionField[];
 }
 
+export type OrganisationSector =
+  | 'Banking'
+  | 'Fintech'
+  | 'Technology'
+  | 'International/NGO'
+  | 'Manufacturing'
+  | 'Telecom'
+  | 'Aviation'
+  | 'Development';
+
 export interface OrganisationToFollow {
   id: string;
   name: string;
-  sector: string;
+  sector: OrganisationSector;
+  descriptor?: string;
   location: string;
   fields: string[];
+  officialUrl: string | null;
   note: string;
 }
 

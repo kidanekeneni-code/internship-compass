@@ -62,6 +62,7 @@ import {
 } from './utils/storage';
 import { computeDeadlineInfo, REFERENCE_DATE_LABEL } from './data/opportunities';
 import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from './data/adminWorkflowData';
+import { getSessionWithFallback } from './lib/authService';
 import { DEFAULT_FILTERS, filterAndSortOpportunities } from './utils/filtering';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -139,6 +140,19 @@ export default function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [currentPage, selectedOpportunityId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getSessionWithFallback().then((res) => {
+      if (!cancelled && res.mode === 'supabase') {
+        setDemoUser(res.user);
+        saveDemoUser(res.user);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Evaluate real local deadline reminders when tracker or preferences update
   useEffect(() => {

@@ -16,6 +16,7 @@ import {
   SourceRegistryItem,
 } from '../types';
 import { INITIAL_OPPORTUNITIES } from '../data/opportunities';
+import { getBackendStatus } from '../lib/backendStatus';
 
 interface AdminSourcesPageProps {
   sources: SourceRegistryItem[];
@@ -116,6 +117,23 @@ export function AdminSourcesPage({
           Review Queue (Phase 7)
         </button>
       </nav>
+
+      {/* Backend Status Banner */}
+      {(() => {
+        const backendStatus = getBackendStatus();
+        return (
+          <div
+            role="status"
+            className={`rounded-[14px] border px-4 py-3 text-[13px] font-medium ${
+              backendStatus.connected
+                ? 'bg-[#E6EEE7] border-[#287A52]/25 text-[#214C3A]'
+                : 'bg-white border-[#E6E5DD] text-[#252B27]'
+            }`}
+          >
+            {backendStatus.label}
+          </div>
+        );
+      })()}
 
       {/* Header & Exact Demo Notice */}
       <div className="bg-[#F6E9E2] border border-[#E6E5DD] rounded-[18px] p-6 space-y-3">

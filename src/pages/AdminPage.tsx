@@ -13,6 +13,7 @@ import {
   VerificationStatus,
 } from '../types';
 import { computeDeadlineInfo } from '../data/opportunities';
+import { getBackendStatus } from '../lib/backendStatus';
 
 interface AdminPageProps {
   opportunities: Opportunity[];
@@ -353,11 +354,28 @@ export function AdminPage({
           Review Queue (Phase 7)
         </button>
       </nav>
+      {/* Backend Status Banner */}
+      {(() => {
+        const backendStatus = getBackendStatus();
+        return (
+          <div
+            role="status"
+            className={`rounded-[14px] border px-4 py-3 text-[13px] font-medium flex flex-wrap items-center justify-between gap-2 ${
+              backendStatus.connected
+                ? 'bg-[#E6EEE7] border-[#287A52]/25 text-[#214C3A]'
+                : 'bg-white border-[#E6E5DD] text-[#252B27]'
+            }`}
+          >
+            <span>{backendStatus.label}</span>
+          </div>
+        );
+      })()}
+
       {/* Header */}
       <div className="bg-[#F6E9E2] border border-[#E6E5DD] rounded-[18px] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <p className="text-[13px] font-heading font-bold text-[#9E4E30]">
-            Demo Admin Workspace — Local Browser Storage Only
+            Admin Verification Workspace
           </p>
           <h1 className="mt-1 font-heading text-[26px] sm:text-[32px] font-extrabold text-[#252B27]">
             Opportunity verification &amp; publishing

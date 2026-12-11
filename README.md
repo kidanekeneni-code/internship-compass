@@ -34,7 +34,7 @@ Phase 10-11-12-13 adds application assistant, notifications and alerts, learning
 - DAAD MSc Environmental Health, Jimma University, Sept 2027 intake — shown as CLOSED / historical (deadline was 12 November 2026)
 - Mastercard Foundation Scholars Program, Addis Ababa University — no confirmed deadline, check official website
 - Mastercard Foundation Scholars Program, general partner universities — deadline varies by university
-- Organisations to follow (no verified open internship right now): Safaricom Ethiopia, Ethio Telecom, iCog Labs, Gebeya, Kifiya, Commercial Bank of Ethiopia, Ethiopian Airlines, GIZ Ethiopia
+- 32 Ethiopian organisations to follow (no verified open internship right now), filterable by sector (Banking, Fintech, Technology, International/NGO, Manufacturing, Telecom, Aviation, Development): Safaricom Ethiopia, Ethio Telecom, iCog Labs, Gebeya, Kifiya, Commercial Bank of Ethiopia, Ethiopian Airlines, GIZ Ethiopia, plus 24 additional Ethiopian banks, fintechs, tech hubs, NGOs/UN agencies, and manufacturers
 
 If a detail is not known, the app shows "Check official site" and marks verification pending.
 
@@ -45,6 +45,14 @@ npm install
 npm run dev
 ```
 
+## Backend (started)
+
+- No Supabase project is connected yet; the app runs in **Demo mode** by default (`localStorage`).
+- **Setup guide:** [docs/BACKEND.md](docs/BACKEND.md)
+- **Database schema & RLS policies:** [supabase/schema.sql](supabase/schema.sql)
+- **Seed data (32 organisations + 6 verified scholarships):** [supabase/seed.sql](supabase/seed.sql)
+- When you add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to `.env.local`, `src/lib/authService.ts` switches sign-in/sign-up to Supabase Auth and Admin/Auth status banners display `"Backend connected"`.
+
 ## Deployment status
 
 NOT deployed. There is no live site yet. The app lives in Google AI Studio: https://aistudio.google.com/apps/d380e204-bb31-4cd2-a2d8-34a05af799a4
@@ -52,4 +60,4 @@ NOT deployed. There is no live site yet. The app lives in Google AI Studio: http
 ## Notes
 
 - No secrets, API keys or passwords are in this repository. `.env.example` contains placeholders only.
-- Data is stored locally in the browser (localStorage) in this Phase 1 demo build.
+- Data is stored locally in the browser (`localStorage`) in Demo mode until a Supabase project is connected.

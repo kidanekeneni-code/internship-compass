@@ -415,7 +415,7 @@ export function TrackerPage({
             onClick={() => onNavigate('internships')}
             className="text-[13px] font-heading font-semibold text-[#214C3A] hover:underline"
           >
-            View all 8 organisations
+            View all 32 organisations
           </button>
         </div>
 
