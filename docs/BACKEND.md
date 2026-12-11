@@ -1,6 +1,6 @@
 # Internship Compass — Backend Setup Guide (Supabase)
 
-> **Current status:** No Supabase project has been created or connected yet. By default, Internship Compass runs in **Demo mode** and stores data only in your browser (`localStorage`). Everything in the app works without a backend until you decide to connect one.
+**Current status:** Supabase project connected (free plan). Organisations and opportunities are read from Supabase and signed-in user data syncs to Supabase. Signed-out/demo fallback stays local in your browser. The app is not deployed yet.
 
 ---
 
@@ -14,7 +14,7 @@
 
 ---
 
-## How to connect a free Supabase project (when you are ready)
+## How to connect a free Supabase project (reference)
 
 1. **Create a free Supabase project**
    - Sign in at [supabase.com](https://supabase.com/) and create a new project on the free tier.
@@ -58,9 +58,9 @@
 
 ---
 
-## Next backend phases (planned after connecting)
+## Next backend phases
 
-1. **Real database sync for Tracker, Saved Opportunities, Profile & Saved Searches** — Read and write the signed-in student's saved state directly to Supabase tables with local fallback when logged out.
+1. Real database sync is done (see Data wiring below).
 2. **Admin publishing & role promotion** — Grant `'admin'` role via SQL (`update public.profiles set role = 'admin' where email = 'you@example.com';`) and sync Admin changes directly to `opportunities` and `change_history`.
 3. **Scheduled discovery worker & email reminders** — Run a server-side scheduled Edge Function / cron job using `sources` monitoring frequencies (`low — daily` for organisations, higher frequency for scholarship portals) and send opt-in deadline emails.
 

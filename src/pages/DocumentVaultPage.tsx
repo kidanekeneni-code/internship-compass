@@ -75,7 +75,7 @@ export function DocumentVaultPage({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-[13px] font-heading font-semibold text-[#214C3A]">
-            Document Vault (Local Demo)
+            Document Vault (Local only)
           </p>
           <h1 className="mt-1 font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27]">
             Track your application documents
@@ -93,7 +93,7 @@ export function DocumentVaultPage({
       {/* Mandatory exact notice */}
       <div className="bg-[#E6EEE7] border border-[#214C3A]/25 rounded-[14px] p-4 sm:p-5">
         <p className="text-[14px] font-semibold text-[#214C3A]">
-          Demo vault: document names are stored only in this browser. No file is uploaded to any
+          Local vault: document names are stored only in this browser. No file is uploaded to any
           server in this build.
         </p>
       </div>

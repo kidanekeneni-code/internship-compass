@@ -1,5 +1,6 @@
 import { PageRoute } from '../types';
 import { CompassLogo } from './CompassLogo';
+import { getBackendStatus } from '../lib/backendStatus';
 
 interface FooterProps {
   onNavigate: (page: PageRoute) => void;
@@ -8,6 +9,7 @@ interface FooterProps {
 }
 
 export function Footer({ onNavigate, onOpenReportModal, hasCompareBar = false }: FooterProps) {
+  const backend = getBackendStatus();
   return (
     <footer
       className={`border-t border-[#E6E5DD] bg-white mt-16 ${
@@ -200,7 +202,7 @@ export function Footer({ onNavigate, onOpenReportModal, hasCompareBar = false }:
                   onClick={() => onNavigate('login')}
                   className="text-[#737B74] hover:text-[#214C3A] py-1 min-h-[36px] text-left"
                 >
-                  Demo Sign In / Register
+{backend.connected ? 'Sign In / Register' : 'Demo Sign In / Register'}
                 </button>
               </li>
               <li>
@@ -227,7 +229,7 @@ export function Footer({ onNavigate, onOpenReportModal, hasCompareBar = false }:
 
         <div className="mt-10 pt-6 border-t border-[#E6E5DD] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[#737B74]">
           <span>Internship Compass · Ethiopian University Student Opportunity Directory</span>
-          <span>Local demo storage active · No real personal data leaves your browser</span>
+          <span>{backend.connected ? 'Backend connected - data syncs when you sign in' : 'Local demo storage active · No real personal data leaves your browser'}</span>
         </div>
       </div>
     </footer>

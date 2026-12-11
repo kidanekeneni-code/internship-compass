@@ -17,8 +17,8 @@ Ethiopian university students first, with opportunities from Ethiopia and around
 - Opportunity detail pages with deadline, eligibility, funding, required documents, numbered application steps and official source links
 - Scholarships and Internships filtered views
 - Student dashboard, application tracker (Saved / Preparing / Applied / Interview / Accepted / Rejected), profile onboarding (skippable), and a demo local admin (create / edit / verify / publish / close)
-- Demo local sign-in only (stored in localStorage, no real backend)
-- Browse without an account
+- Sign-in/register with Supabase Auth when connected (local demo fallback in localStorage when keys are missing)
+ - Browse without an account
 
 Phase 2 adds the home hero and campus photos.
 Phase 3 adds project docs (roadmap, design system, verified listings).
@@ -45,13 +45,13 @@ npm install
 npm run dev
 ```
 
-## Backend (started)
+## Backend (connected)
 
-- No Supabase project is connected yet; the app runs in **Demo mode** by default (`localStorage`).
+- Supabase project connected (free plan). Organisations and opportunities are read from Supabase; signed-in user data syncs to Supabase. Signed-out/demo fallback stays local in `localStorage`.
 - **Setup guide:** [docs/BACKEND.md](docs/BACKEND.md)
 - **Database schema & RLS policies:** [supabase/schema.sql](supabase/schema.sql)
 - **Seed data (32 organisations + 6 verified scholarships):** [supabase/seed.sql](supabase/seed.sql)
-- When you add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to `.env.local`, `src/lib/authService.ts` switches sign-in/sign-up to Supabase Auth and Admin/Auth status banners display `"Backend connected"`.
+- Sign-in/sign-up uses Supabase Auth when keys are set in `.env.local` (see `.env.example` placeholders); Admin and Auth show "Backend connected".
 
 ## Deployment status
 
@@ -60,7 +60,7 @@ NOT deployed. There is no live site yet. The app lives in Google AI Studio: http
 ## Notes
 
 - No secrets, API keys or passwords are in this repository. `.env.example` contains placeholders only.
-- Data is stored locally in the browser (`localStorage`) in Demo mode until a Supabase project is connected.
+- Signed-out/demo data is stored locally in the browser (`localStorage`); signed-in data syncs to Supabase.
 
 
 ## Data wiring

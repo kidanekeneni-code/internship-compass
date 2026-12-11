@@ -26,6 +26,8 @@ import { applyFeedFilterAndOrder } from '../utils/filtering';
 import { hasActiveProfile } from '../utils/matching';
 import { calculateProfileCompletion } from '../utils/storage';
 import { OpportunityCard } from '../components/OpportunityCard';
+import { getBackendStatus } from '../lib/backendStatus';
+const backend = getBackendStatus();
 
 interface DashboardPageProps {
   opportunities: Opportunity[];
@@ -128,13 +130,13 @@ export function DashboardPage({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <p className="text-[13px] font-heading font-semibold text-[#214C3A]">
-            Local Student Workspace (Demo)
+            {backend.connected ? 'Student Workspace' : 'Local Student Workspace (Demo)'}
           </p>
           <h1 className="mt-1 font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27]">
             {displayName ? `Welcome back, ${displayName}.` : 'Welcome back.'}
           </h1>
           <p className="mt-1.5 text-[15px] text-[#737B74]">
-            Counts below reflect only what you have saved or tracked in this browser (localStorage).
+            {backend.connected ? 'Counts below reflect what you have saved or tracked. Signed-in data syncs to your account.' : 'Counts below reflect only what you have saved or tracked in this browser (localStorage).'}
           </p>
         </div>
 

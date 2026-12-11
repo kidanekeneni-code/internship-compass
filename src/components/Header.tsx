@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bell, Menu, X } from 'lucide-react';
 import { DemoUser, PageRoute } from '../types';
 import { CompassLogo } from './CompassLogo';
+import { getBackendStatus } from '../lib/backendStatus';
 
 interface HeaderProps {
   currentPage: PageRoute;
@@ -21,6 +22,7 @@ export function Header({
   unreadNotificationCount,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const backend = getBackendStatus();
 
   const navItems: { page: PageRoute; label: string }[] = [
     { page: 'explore', label: 'Explore' },
@@ -216,7 +218,7 @@ export function Header({
               onClick={() => handleNav(demoUser ? 'dashboard' : 'login')}
               className="mt-2 w-full text-center px-4 py-3 min-h-[44px] rounded-[10px] bg-[#214C3A] text-white font-heading text-[15px] font-semibold"
             >
-              {demoUser ? `Signed in: ${demoUser.name}` : 'Demo Sign In / Register'}
+              {demoUser ? `Signed in: ${demoUser.name}` : (backend.connected ? 'Sign In / Register' : 'Demo Sign In / Register')}
             </button>
           </nav>
         </div>

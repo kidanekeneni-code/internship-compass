@@ -54,7 +54,7 @@ export function ReportModal({
               Report incorrect information
             </h2>
             <p className="mt-1 text-[14px] text-[#737B74]">
-              Help keep Internship Compass accurate. Reports are logged locally in this demo.
+              Help keep Internship Compass accurate. Reports are logged locally on this device.
             </p>
           </div>
           <button
