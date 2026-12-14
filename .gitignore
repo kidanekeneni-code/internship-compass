@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+discovery-report.json
+discovery-report.md
+discovery-report-*.json
+discovery-report-*.md
+

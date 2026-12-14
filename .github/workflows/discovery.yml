@@ -1,0 +1,55 @@
+name: Public Source Discovery Check
+
+on:
+  schedule:
+    # Daily at 06:00 UTC (09:00 EAT) — report-only review queue check
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discovery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  discovery-report:
+    name: Generate Public Source Review Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run polite public source discovery script (report-only)
+        env:
+          # Optional public anon read vars only (never service_role; works without them)
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: node scripts/discovery.mjs
+
+      - name: Publish report to GitHub Actions Job Summary
+        if: always()
+        run: |
+          if [ -f discovery-report.md ]; then
+            cat discovery-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Discovery script did not produce discovery-report.md." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload discovery report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery-report
+          path: |
+            discovery-report.json
+            discovery-report.md
+          retention-days: 30
+          if-no-files-found: warn
