@@ -112,10 +112,13 @@ import {
 } from './lib/userSyncService';
 import { buildNotificationDedupeKey, generatePendingAlerts } from './utils/alertEngine';
 import { DEFAULT_FILTERS, filterAndSortOpportunities } from './utils/filtering';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ReportModal } from './components/ReportModal';
 import { CompareBar } from './components/CompareBar';
+import { InstallInstructionsModal } from './components/InstallInstructionsModal';
+import { HowToUseModal } from './components/HowToUseModal';
 import { HomePage } from './pages/HomePage';
 import { ExplorePage } from './pages/ExplorePage';
 import { OpportunityDetailPage } from './pages/OpportunityDetailPage';
@@ -200,6 +203,10 @@ export default function App() {
   const [filters, setFilters] = useState<ExploreFilters>(DEFAULT_FILTERS);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportInitialId, setReportInitialId] = useState<string | undefined>(undefined);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [howToUseOpen, setHowToUseOpen] = useState(false);
+
+  const { isInstalled, isIOS, triggerInstall } = usePWAInstall();
 
   const isSupabaseSignedIn = Boolean(supabase && supabaseUserId);
 
@@ -225,6 +232,42 @@ export default function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [currentPage, selectedOpportunityId]);
+
+  useEffect(() => {
+    if (currentPage !== 'home') return;
+    try {
+      const seenKey = 'ic_how_to_use_seen_v1';
+      if (window.localStorage.getItem(seenKey) === '1') return;
+      const timer = window.setTimeout(() => {
+        try {
+          if (window.localStorage.getItem(seenKey) === '1') return;
+          window.localStorage.setItem(seenKey, '1');
+          setHowToUseOpen(true);
+        } catch {
+          setHowToUseOpen(true);
+        }
+      }, 800);
+      return () => window.clearTimeout(timer);
+    } catch {
+      return undefined;
+    }
+  }, [currentPage]);
+
+  const handleCloseHowToUse = () => {
+    try {
+      window.localStorage.setItem('ic_how_to_use_seen_v1', '1');
+    } catch {
+      // Ignore storage failures in private browsing.
+    }
+    setHowToUseOpen(false);
+  };
+
+  const handleInstallClick = async () => {
+    const outcome = await triggerInstall();
+    if (outcome === 'unavailable') {
+      setInstallModalOpen(true);
+    }
+  };
 
   // Initial load: fetch public catalog from Supabase (with silent local fallback) and hydrate active Supabase session
   useEffect(() => {
@@ -1720,6 +1763,9 @@ export default function App() {
             onNavigateFeed={handleNavigateFeed}
             onNavigate={navigate}
             onOpenReportModal={() => handleOpenReport()}
+            showInstallApp={!isInstalled}
+            onInstallClick={handleInstallClick}
+            onOpenHowToUse={() => setHowToUseOpen(true)}
           />
         )}
 
@@ -1997,6 +2043,9 @@ export default function App() {
           onNavigate={navigate}
           onOpenReportModal={() => handleOpenReport()}
           hasCompareBar={showFloatingCompareBar}
+          showInstallApp={!isInstalled}
+          onInstallClick={handleInstallClick}
+          onOpenHowToUse={() => setHowToUseOpen(true)}
         />
       )}
       {currentPage === 'detail' && (
@@ -2005,6 +2054,9 @@ export default function App() {
             onNavigate={navigate}
             onOpenReportModal={() => handleOpenReport()}
             hasCompareBar={showFloatingCompareBar}
+            showInstallApp={!isInstalled}
+            onInstallClick={handleInstallClick}
+            onOpenHowToUse={() => setHowToUseOpen(true)}
           />
         </div>
       )}
@@ -2026,6 +2078,14 @@ export default function App() {
         initialOpportunityId={reportInitialId}
         onSubmitReport={handleSubmitReport}
       />
+
+      <InstallInstructionsModal
+        isOpen={installModalOpen}
+        isIOS={isIOS}
+        onClose={() => setInstallModalOpen(false)}
+      />
+
+      <HowToUseModal isOpen={howToUseOpen} onClose={handleCloseHowToUse} />
     </div>
   );
 }

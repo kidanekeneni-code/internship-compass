@@ -1,3 +1,4 @@
+import { BookOpen, Download } from 'lucide-react';
 import { PageRoute } from '../types';
 import { CompassLogo } from './CompassLogo';
 import { getBackendStatus } from '../lib/backendStatus';
@@ -6,9 +7,19 @@ interface FooterProps {
   onNavigate: (page: PageRoute) => void;
   onOpenReportModal: () => void;
   hasCompareBar?: boolean;
+  showInstallApp?: boolean;
+  onInstallClick?: () => void;
+  onOpenHowToUse?: () => void;
 }
 
-export function Footer({ onNavigate, onOpenReportModal, hasCompareBar = false }: FooterProps) {
+export function Footer({
+  onNavigate,
+  onOpenReportModal,
+  hasCompareBar = false,
+  showInstallApp = false,
+  onInstallClick,
+  onOpenHowToUse,
+}: FooterProps) {
   const backend = getBackendStatus();
   return (
     <footer
@@ -214,6 +225,30 @@ export function Footer({ onNavigate, onOpenReportModal, hasCompareBar = false }:
                   Admin Verification (Demo)
                 </button>
               </li>
+              {onOpenHowToUse && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenHowToUse}
+                    className="inline-flex items-center gap-1.5 text-[#737B74] hover:text-[#214C3A] py-1 min-h-[36px] text-left"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>How to use</span>
+                  </button>
+                </li>
+              )}
+              {showInstallApp && onInstallClick && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onInstallClick}
+                    className="inline-flex items-center gap-1.5 text-[#214C3A] font-medium hover:underline py-1 min-h-[36px] text-left"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Install app</span>
+                  </button>
+                </li>
+              )}
               <li>
                 <button
                   type="button"

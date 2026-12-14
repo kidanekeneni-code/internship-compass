@@ -12,6 +12,7 @@ import {
   BookOpen,
   Award,
   Building2,
+  Download,
 } from 'lucide-react';
 import {
   FeedTab,
@@ -41,6 +42,9 @@ interface HomePageProps {
   onNavigateFeed: (feed: FeedTab) => void;
   onNavigate: (page: PageRoute) => void;
   onOpenReportModal: () => void;
+  showInstallApp: boolean;
+  onInstallClick: () => void;
+  onOpenHowToUse: () => void;
 }
 
 const CATEGORIES: {
@@ -106,6 +110,9 @@ export function HomePage({
   onNavigateFeed,
   onNavigate,
   onOpenReportModal,
+  showInstallApp,
+  onInstallClick,
+  onOpenHowToUse,
 }: HomePageProps) {
   const [heroQuery, setHeroQuery] = useState('');
   const [activeHomeFeed, setActiveHomeFeed] = useState<FeedTab>('latest_discoveries');
@@ -200,6 +207,24 @@ export function HomePage({
                 className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-[10px] bg-white hover:bg-[#F6E9E2] border border-[#E6E5DD] text-[#252B27] font-heading font-semibold text-[14px] transition-colors"
               >
                 <span>Create Your Profile</span>
+              </button>
+              {showInstallApp && (
+                <button
+                  type="button"
+                  onClick={onInstallClick}
+                  className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-[10px] bg-[#E6EEE7] hover:bg-[#214C3A] hover:text-white border border-[#214C3A]/20 text-[#214C3A] font-heading font-semibold text-[14px] transition-colors"
+                >
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <span>Install app</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenHowToUse}
+                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-[10px] bg-white hover:bg-[#E6EEE7] border border-[#E6E5DD] text-[#214C3A] font-heading font-semibold text-[14px] transition-colors"
+              >
+                <BookOpen className="w-4 h-4" aria-hidden="true" />
+                <span>How to use</span>
               </button>
             </div>
 
