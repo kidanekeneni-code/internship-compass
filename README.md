@@ -26,15 +26,18 @@ Phase 4-5-9 adds preference profiles, matching, feeds, scholarship comparison an
 Phase 6-7-8 adds discovery sources, extraction review queue, freshness and change history, plus sharper HD photos.
 Phase 10-11-12-13 adds application assistant, notifications and alerts, learning hub, CV builder, calendar and document vault.
 
-## Real listings included (verified only — no invented deadlines or funding)
+## Real listings included (verified only — no invented deadlines or funding; re-checked 2026-12-14)
 
-- DAAD PhD Soil and Water Engineering, JKUAT Kenya — fully funded, deadline 21 December 2026 midnight CET (OPEN / Closing soon)
-- Sciences Po Mastercard Foundation Scholars Program, Ethiopia Pathway, Master's 2027 — deadline 14 December 2026 (OPEN / Closing soon)
+- AXUM SEC Technology PLC — Graphic Designer & Multimedia Creator (Remote internship, OPEN / Accepting Applications; deadline not listed — check official page; pay not stated — competitive / disclosed on request)
+- AXUM SEC Technology PLC — Technical Content Writer / Cybersecurity Researcher (Remote internship, OPEN / Accepting Applications; deadline not listed — check official page; pay not stated — competitive / disclosed on request)
+- AXUM SEC Technology PLC — Social Media Manager (Remote internship, OPEN / Accepting Applications; deadline not listed — check official page; pay not stated — competitive / disclosed on request)
+- DAAD PhD Soil and Water Engineering, JKUAT Kenya — fully funded, deadline 21 December 2026 midnight CET (OPEN)
+- Sciences Po Mastercard Foundation Scholars Program, Ethiopia Pathway, Master's 2027 — scholarship-request deadline 14 December 2026 (computed dynamically from current date)
 - Chevening Scholarship 2027/28 — shown as CLOSED / historical (deadline was 6 October 2026)
 - DAAD MSc Environmental Health, Jimma University, Sept 2027 intake — shown as CLOSED / historical (deadline was 12 November 2026)
-- Mastercard Foundation Scholars Program, Addis Ababa University — no confirmed deadline, check official website
-- Mastercard Foundation Scholars Program, general partner universities — deadline varies by university
-- 32 Ethiopian organisations to follow (no verified open internship right now), filterable by sector (Banking, Fintech, Technology, International/NGO, Manufacturing, Telecom, Aviation, Development): Safaricom Ethiopia, Ethio Telecom, iCog Labs, Gebeya, Kifiya, Commercial Bank of Ethiopia, Ethiopian Airlines, GIZ Ethiopia, plus 24 additional Ethiopian banks, fintechs, tech hubs, NGOs/UN agencies, and manufacturers
+- Mastercard Foundation Scholars Program, Addis Ababa University — no confirmed deadline, check official website (Verification pending)
+- Mastercard Foundation Scholars Program, general partner universities — deadline varies by university (Verification pending)
+- 33 Ethiopian organisations to follow, filterable by sector (Banking, Fintech, Technology, International/NGO, Manufacturing, Telecom, Aviation, Development), including AXUM SEC Technology PLC alongside Safaricom Ethiopia, Ethio Telecom, iCog Labs, Gebeya, Kifiya, Commercial Bank of Ethiopia, Ethiopian Airlines, GIZ Ethiopia, and 24 additional Ethiopian banks, fintechs, tech hubs, NGOs/UN agencies, and manufacturers
 
 If a detail is not known, the app shows "Check official site" and marks verification pending.
 
@@ -50,7 +53,7 @@ npm run dev
 - Supabase project connected (free plan). Organisations and opportunities are read from Supabase; signed-in user data syncs to Supabase. Signed-out/demo fallback stays local in `localStorage`.
 - **Setup guide:** [docs/BACKEND.md](docs/BACKEND.md)
 - **Database schema & RLS policies:** [supabase/schema.sql](supabase/schema.sql)
-- **Seed data (32 organisations + 6 verified scholarships):** [supabase/seed.sql](supabase/seed.sql)
+- **Seed data (33 organisations + 9 opportunities: 3 open internships + 6 scholarships):** [supabase/seed.sql](supabase/seed.sql)
 - Sign-in/sign-up uses Supabase Auth when keys are set in `.env.local` (see `.env.example` placeholders); Admin and Auth show "Backend connected".
 
 ## Deployment status
@@ -65,7 +68,7 @@ NOT deployed. There is no live site yet. The app lives in Google AI Studio: http
 
 ## Data wiring
 
-- Reads from Supabase: when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set, the app fetches organisations and opportunities from Supabase on load and uses them across Home, Explore/Search, Scholarships, Internships, detail pages, feeds, comparison, calendar and Admin counts. Database rows are merged with the local rich details (eligibility, documents, application steps, change history) matched by title, so no detail is lost. Admin shows the real fetched counts, for example Data source: Supabase (32 organisations, 6 opportunities).
+- Reads from Supabase: when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set, the app fetches organisations and opportunities from Supabase on load and uses them across Home, Explore/Search, Scholarships, Internships, detail pages, feeds, comparison, calendar and Admin counts. Database rows are merged with the local rich details (eligibility, documents, application steps, change history) matched by title, so no detail is lost. Admin shows the real fetched counts, for example Data source: Supabase (33 organisations, 9 opportunities).
 - Syncs for signed-in users: profile/preferences (including followed organisation names), saved opportunities, tracker status/reminders/history, document checklists, saved searches and notifications are written to Supabase under Row Level Security own-row policies, and loaded again on sign-in. Synced is only shown when a write actually succeeds; if a write fails the local copy is kept with a Saved on this device. Could not sync yet. message.
 - Stays local: signed-out/demo use keeps working in localStorage (saves, follows, tracker, checklists, saved searches, notifications, preferences). Signed-out data is not auto-uploaded on sign-in and is not deleted on sign-in/sign-out. If Supabase is unreachable or keys are missing, the app falls back to local demo data and Admin shows Demo mode with Data source: local demo data.
 - Still left: email alerts, the discovery worker, and file uploads.

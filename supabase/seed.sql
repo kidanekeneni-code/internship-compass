@@ -4,10 +4,10 @@
 -- Rules:
 --   - Only verified facts from the current app data are seeded.
 --   - No invented internships, deadlines, funding amounts, pay, or unverified URLs.
---   - Of the 32 Ethiopian organisations to follow, only 4 include confirmed official URLs;
+--   - Of the 33 Ethiopian organisations to follow, only 5 include confirmed official URLs;
 --     the remaining 28 store NULL so the UI displays "Check official site".
 
--- 1. Seed 32 Ethiopian Organisations to Follow
+-- 1. Seed 33 Ethiopian Organisations to Follow
 insert into public.organisations (name, sector, location, official_url)
 values
   -- Original 8
@@ -32,11 +32,12 @@ values
   ('Chapa', 'Fintech', 'Addis Ababa, Ethiopia', 'https://Chapa.co/'),
   ('ArifPay', 'Fintech', 'Addis Ababa, Ethiopia', 'https://arifpay.net/'),
   ('EthSwitch', 'Fintech', 'Addis Ababa, Ethiopia', null),
-  -- Technology (4 added -> 6 total)
+  -- Technology (5 added -> 7 total)
   ('EagleLion System Technology', 'Technology', 'Addis Ababa, Ethiopia', null),
   ('iceaddis', 'Technology', 'Addis Ababa, Ethiopia', 'https://www.iceaddis.com/about/'),
   ('Orbit Innovation Hub', 'Technology', 'Addis Ababa, Ethiopia', null),
   ('A2SV — Africa to Silicon Valley', 'Technology', 'Addis Ababa, Ethiopia', null),
+  ('AXUM SEC Technology PLC', 'Technology', 'Ethiopia (Remote-first)', 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment'),
   -- International / NGO (6 added -> 6 total)
   ('UNICEF Ethiopia', 'International/NGO', 'Addis Ababa, Ethiopia', null),
   ('UNDP Ethiopia', 'International/NGO', 'Addis Ababa, Ethiopia', null),
@@ -50,7 +51,7 @@ values
   ('BGI Ethiopia', 'Manufacturing', 'Ethiopia', null)
 on conflict (name) do nothing;
 
--- 2. Seed the 6 Verified Scholarship Listings (0 internships seeded — none confirmed open)
+-- 2. Seed the Verified Listings (6 scholarships + 3 open remote internships = 9 opportunities)
 insert into public.opportunities (
   title,
   organisation_id,
@@ -78,7 +79,7 @@ values
     'https://www.daad.de',
     null,
     '2026-12-10T00:00:00Z',
-    '2026-12-10T00:00:00Z'
+    '2026-12-14T00:00:00Z'
   ),
   (
     'Sciences Po Mastercard Foundation Scholars Program, Ethiopia Pathway, Master''s 2027',
@@ -92,7 +93,7 @@ values
     'https://www.sciencespo.fr/students/en/fees-funding/financial-aid/mastercard-foundation',
     null,
     '2026-12-10T00:00:00Z',
-    '2026-12-10T00:00:00Z'
+    '2026-12-14T00:00:00Z'
   ),
   (
     'Chevening Scholarship 2027/28, one-year UK Master''s',
@@ -106,7 +107,7 @@ values
     'https://www.chevening.org',
     null,
     '2026-12-10T00:00:00Z',
-    '2026-12-10T00:00:00Z'
+    '2026-12-14T00:00:00Z'
   ),
   (
     'DAAD MSc Environmental Health, Jimma University, Sept 2027 intake',
@@ -120,7 +121,7 @@ values
     'https://www.daad.de/go/en/stipa10000486',
     null,
     '2026-12-10T00:00:00Z',
-    '2026-12-10T00:00:00Z'
+    '2026-12-14T00:00:00Z'
   ),
   (
     'Mastercard Foundation Scholars Program, Addis Ababa University',
@@ -149,5 +150,47 @@ values
     null,
     '2026-12-10T00:00:00Z',
     null
+  ),
+  (
+    'Graphic Designer & Multimedia Creator',
+    (select id from public.organisations where name = 'AXUM SEC Technology PLC' limit 1),
+    'internship',
+    'open',
+    null,
+    'Not stated — page says competitive / disclosed on request',
+    'Remote-first intern opening at AXUM SEC Technology PLC (Accepting Applications, Remote, Intern). Check official recruitment page for specific eligibility and application instructions.',
+    'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    null,
+    '2026-12-14T00:00:00Z',
+    '2026-12-14T00:00:00Z'
+  ),
+  (
+    'Technical Content Writer / Cybersecurity Researcher',
+    (select id from public.organisations where name = 'AXUM SEC Technology PLC' limit 1),
+    'internship',
+    'open',
+    null,
+    'Not stated — page says competitive / disclosed on request',
+    'Remote-first intern opening at AXUM SEC Technology PLC (Accepting Applications, Remote, Intern). Check official recruitment page for specific eligibility and application instructions.',
+    'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    null,
+    '2026-12-14T00:00:00Z',
+    '2026-12-14T00:00:00Z'
+  ),
+  (
+    'Social Media Manager',
+    (select id from public.organisations where name = 'AXUM SEC Technology PLC' limit 1),
+    'internship',
+    'open',
+    null,
+    'Not stated — page says competitive / disclosed on request',
+    'Remote-first intern opening at AXUM SEC Technology PLC (Accepting Applications, Remote, Intern). Check official recruitment page for specific eligibility and application instructions.',
+    'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    null,
+    '2026-12-14T00:00:00Z',
+    '2026-12-14T00:00:00Z'
   )
 on conflict (title) do nothing;

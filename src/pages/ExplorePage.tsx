@@ -65,7 +65,7 @@ const FEED_TABS: { id: FeedTab; label: string; note: string }[] = [
   {
     id: 'closing_soon',
     label: 'Closing Soon',
-    note: 'Real future deadlines only, sorted soonest first from 10 Dec 2026.',
+    note: 'Real future deadlines only, sorted soonest first from today.',
   },
   {
     id: 'fully_funded',
@@ -271,7 +271,7 @@ export function ExplorePage({
     mode === 'scholarships'
       ? 'Verified scholarships open to Ethiopian university students, plus unconfirmed annual cycles and closed historical calls.'
       : mode === 'internships'
-        ? 'We never publish unverified or invented internship roles. Follow verified Ethiopian organisations below to be alerted when roles open.'
+        ? 'We never publish unverified or invented internship roles. Browse verified open roles or follow Ethiopian organisations below to watch for future openings.'
         : 'Search scholarships, follow Ethiopian employers, compare awards side by side, and filter by eligibility and funding.';
 
   const activeFeedInfo = FEED_TABS.find((t) => t.id === filters.feed) || FEED_TABS[0];
@@ -823,10 +823,10 @@ export function ExplorePage({
                     {filters.feed === 'hot_trending'
                       ? 'Hot & Trending only ranks opportunities based on views and saves stored locally in this browser. Browse listings and open or save any opportunity to track activity.'
                       : filters.category === 'Internships'
-                        ? 'Internship Compass only lists verified roles with confirmed official links. Follow Ethiopian employers below to get alerted when new internships open.'
+                        ? 'No open internship matches your current search or filters. Clear filters or follow Ethiopian employers below to watch for new openings.'
                         : 'Try removing one or more filters or clearing your search query.'}
                   </p>
-                  {filters.category !== 'Internships' && (
+                  {activeFilterChips.length > 0 && (
                     <button
                       type="button"
                       onClick={clearAllFilters}
@@ -860,8 +860,9 @@ export function ExplorePage({
                       )}
                     </div>
                     <p className="mt-1 text-[14px] text-[#737B74]">
-                      No verified open internship from these Ethiopian organisations right now.
-                      Follow any organisation to keep track of future openings.
+                      Follow any Ethiopian organisation below to keep track of openings.
+                      Organisations without active listings currently show no verified open
+                      internship right now.
                     </p>
 
                     {/* Sector filter buttons */}

@@ -259,8 +259,9 @@ export function CareerDetailPage({
             </button>
           </div>
           <p className="text-[13px] text-[#737B74]">
-            No verified open internship from these employers right now — follow them on the
-            Internships page to watch for future openings:
+            {dedicatedMatches.some((o) => o.category === 'Internships')
+              ? 'Follow these Ethiopian organisations on the Internships page to watch for new roles:'
+              : 'No verified open internship from these employers right now — follow them on the Internships page to watch for future openings:'}
           </p>
           <div className="flex flex-wrap gap-2">
             {matchingOrgs.map((org) => (

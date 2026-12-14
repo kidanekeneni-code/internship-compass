@@ -21,7 +21,7 @@ import {
   TrackedApplication,
   TrackerStatus,
 } from '../types';
-import { computeDeadlineInfo, REFERENCE_DATE_LABEL } from '../data/opportunities';
+import { computeDeadlineInfo, getCurrentDateLabel } from '../data/opportunities';
 import {
   evaluateEligibilityChecklist,
   evaluateOpportunityMatch,
@@ -324,7 +324,9 @@ export function OpportunityDetailPage({
                     ? `This deadline has already closed (${opportunity.deadlineDisplay}). Keep this page only to prepare for a future round.`
                     : deadline.isUnconfirmed
                       ? `${opportunity.deadlineDisplay}. Check the official website to see if applications are open now.`
-                      : `Open now. Apply before ${opportunity.deadlineDisplay}.`}
+                      : opportunity.deadlineIso
+                        ? `Open now. Apply before ${opportunity.deadlineDisplay}.`
+                        : `Open now (${opportunity.deadlineDisplay}).`}
                 </li>
                 <li>
                   <strong className="font-semibold">Where to apply:</strong> Only on the official
@@ -442,7 +444,9 @@ export function OpportunityDetailPage({
               <div>
                 <dt className="text-[#737B74]">Relevant Skills</dt>
                 <dd className="mt-0.5 font-medium text-[#252B27]">
-                  {opportunity.skills.join(', ')}
+                  {opportunity.skills.length > 0
+                    ? opportunity.skills.join(', ')
+                    : 'Check official site'}
                 </dd>
               </div>
             </dl>
@@ -510,7 +514,9 @@ export function OpportunityDetailPage({
             </div>
 
             <div className="pt-5 border-t border-[#E6E5DD]">
-              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">Funding coverage</h2>
+              <h2 className="font-heading text-[20px] font-bold text-[#252B27]">
+                {opportunity.category === 'Internships' ? 'Pay / funding' : 'Funding coverage'}
+              </h2>
               <p className="mt-2 text-[15px] leading-relaxed text-[#252B27]">
                 {opportunity.funding}
               </p>
@@ -731,7 +737,7 @@ export function OpportunityDetailPage({
               {opportunity.deadlineDisplay}
             </p>
             <p className="mt-1 text-[13px] text-[#737B74] tabular-nums">
-              Computed from {REFERENCE_DATE_LABEL}: {deadline.detailText}
+              Computed from {getCurrentDateLabel()}: {deadline.detailText}
             </p>
 
             <a

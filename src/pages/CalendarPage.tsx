@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, AlertCircle } from 'lucide-react';
 import { Opportunity, TrackedApplication } from '../types';
-import { computeDeadlineInfo } from '../data/opportunities';
+import {
+  computeDeadlineInfo,
+  getCurrentDateLongLabel,
+  getCurrentIsoDate,
+} from '../data/opportunities';
 
 interface CalendarPageProps {
   opportunities: Opportunity[];
@@ -33,9 +37,9 @@ export function CalendarPage({
   tracker,
   onOpenDetail,
 }: CalendarPageProps) {
-  // Default to December 2026 (reference date month)
-  const [viewYear, setViewYear] = useState(2026);
-  const [viewMonth, setViewMonth] = useState(11); // 0-indexed: 11 = December
+  const todayIso = getCurrentIsoDate();
+  const [viewYear, setViewYear] = useState(() => new Date().getUTCFullYear());
+  const [viewMonth, setViewMonth] = useState(() => new Date().getUTCMonth());
 
   const visibleOpportunities = useMemo(
     () => opportunities.filter((o) => o.adminStatus !== 'Draft' && o.adminStatus !== 'Rejected'),
@@ -48,18 +52,22 @@ export function CalendarPage({
   );
 
   const confirmedEventsByDate = useMemo(() => {
-    const map: Record<string, { opp: Opportunity; isClosed: boolean; isTracked: boolean }[]> = {};
+    const map: Record<
+      string,
+      { opp: Opportunity; isClosed: boolean; badgeText: string; isTracked: boolean }[]
+    > = {};
     for (const opp of visibleOpportunities) {
       if (!opp.deadlineIso) continue;
       const d = new Date(opp.deadlineIso);
       if (Number.isNaN(d.getTime())) continue;
-      // Extract UTC calendar date (matches YYYY-MM-DD of real deadlines cleanly)
+      // Extract calendar date (matches YYYY-MM-DD of real deadlines cleanly)
       const dateKey = opp.deadlineIso.slice(0, 10);
       const dl = computeDeadlineInfo(opp);
       if (!map[dateKey]) map[dateKey] = [];
       map[dateKey].push({
         opp,
         isClosed: dl.isClosed,
+        badgeText: dl.badgeText,
         isTracked: trackedIds.has(opp.id),
       });
     }
@@ -113,9 +121,9 @@ export function CalendarPage({
           Confirmed application deadlines
         </h1>
         <p className="mt-2 text-[15px] text-[#737B74]">
-          Only verified or explicitly confirmed deadlines are placed on calendar dates. Reference
-          today: 10 December 2026. Programmes with unconfirmed dates sit in the separate panel
-          beside the calendar.
+          Only verified or explicitly confirmed deadlines are placed on calendar dates. Today:{' '}
+          {getCurrentDateLongLabel()}. Programmes without a listed or confirmed date sit in the
+          separate panel beside the calendar.
         </p>
       </div>
 
@@ -138,12 +146,13 @@ export function CalendarPage({
               <button
                 type="button"
                 onClick={() => {
-                  setViewYear(2026);
-                  setViewMonth(11);
+                  const now = new Date();
+                  setViewYear(now.getUTCFullYear());
+                  setViewMonth(now.getUTCMonth());
                 }}
                 className="min-h-[42px] px-3 py-1.5 rounded-[10px] border border-[#E6E5DD] bg-white hover:bg-[#F7F5EF] text-[13px] font-heading font-semibold text-[#214C3A]"
               >
-                Dec 2026
+                Today
               </button>
               <button
                 type="button"
@@ -180,7 +189,7 @@ export function CalendarPage({
                 dayNum
               ).padStart(2, '0')}`;
               const dayEvents = confirmedEventsByDate[dateKey] || [];
-              const isReferenceToday = dateKey === '2026-12-10';
+              const isReferenceToday = dateKey === todayIso;
 
               return (
                 <div
@@ -236,7 +245,7 @@ export function CalendarPage({
             {eventsThisMonth.length > 0 ? (
               <ul className="space-y-2.5">
                 {eventsThisMonth.map(([dateKey, items]) =>
-                  items.map(({ opp, isClosed, isTracked }) => (
+                  items.map(({ opp, isClosed, badgeText, isTracked }) => (
                     <li
                       key={`${dateKey}-${opp.id}`}
                       className="bg-[#F7F5EF] border border-[#E6E5DD] rounded-[10px] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -244,7 +253,7 @@ export function CalendarPage({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2 text-[12px] font-heading font-bold">
                           <span className={isClosed ? 'text-[#C44D4D]' : 'text-[#B7791F]'}>
-                            {isClosed ? 'Closed / Historical (Past)' : 'Open / Closing soon'}
+                            {isClosed ? 'Closed / Historical (Past)' : badgeText}
                           </span>
                           {isTracked && (
                             <span className="px-2 py-0.5 rounded-[6px] bg-[#E6EEE7] text-[#214C3A]">
@@ -283,12 +292,12 @@ export function CalendarPage({
             <div className="flex items-center gap-2 text-[#B7791F]">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <h2 className="font-heading text-[17px] font-bold text-[#252B27]">
-                No confirmed date
+                No listed or confirmed date
               </h2>
             </div>
             <p className="text-[13px] text-[#737B74] leading-relaxed">
-              These programmes have no confirmed closing date yet, so they are never placed on a
-              guess date on the calendar.
+              These programmes either do not list a closing date or have no confirmed closing date
+              yet, so they are never placed on a guess date on the calendar.
             </p>
             <ul className="space-y-3 pt-1">
               {unconfirmedListings.map((opp) => (
@@ -318,7 +327,7 @@ export function CalendarPage({
             </div>
             <ul className="space-y-2.5">
               {allConfirmedSorted.map(([dateKey, items]) =>
-                items.map(({ opp, isClosed }) => {
+                items.map(({ opp, isClosed, badgeText }) => {
                   const [yStr, mStr] = dateKey.split('-');
                   return (
                     <li
@@ -336,7 +345,7 @@ export function CalendarPage({
                         <p className="text-[12px] text-[#737B74]">
                           {opp.deadlineDisplay} ·{' '}
                           <span className={isClosed ? 'text-[#C44D4D]' : 'text-[#287A52]'}>
-                            {isClosed ? 'Closed / Past' : 'Open / Closing soon'}
+                            {isClosed ? 'Closed / Past' : badgeText}
                           </span>
                         </p>
                       </div>

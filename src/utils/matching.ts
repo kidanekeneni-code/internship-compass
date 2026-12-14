@@ -99,6 +99,14 @@ export function evaluateEligibility(
     };
   }
 
+  if (opp.category === 'Internships') {
+    return {
+      status: 'Needs confirmation',
+      reason:
+        'Official recruitment page marks this role open — confirm specific role eligibility and application criteria on the official site.',
+    };
+  }
+
   const nat = profile.nationality.trim().toLowerCase();
   const isEthiopianOrAfrican =
     nat.includes('ethiopia') || nat.includes('african') || nat.includes('sub-saharan');
@@ -288,6 +296,13 @@ export function evaluateEligibilityChecklist(
       explanation:
         'Listing criteria vary or are pending cycle verification — confirm exact nationality rules on the official portal.',
     });
+  } else if (opp.eligibleNationalities === 'Check official site') {
+    checks.push({
+      id: 'req-nationality',
+      requirement: 'Nationality / location eligibility: Check official site',
+      status: 'Needs confirmation',
+      explanation: 'Confirm nationality or remote-work eligibility directly on the official site.',
+    });
   } else {
     checks.push({
       id: 'req-nationality',
@@ -298,19 +313,19 @@ export function evaluateEligibilityChecklist(
   }
 
   // 2. Study level requirement (derived from opp.level / opp.studyLevels)
-  if (!active || effectiveLevels.length === 0) {
+  if (opp.studyLevels.includes('Check official site')) {
+    checks.push({
+      id: 'req-level',
+      requirement: `${opp.category === 'Internships' ? 'Role level' : 'Study level'}: ${opp.level}`,
+      status: 'Needs confirmation',
+      explanation: 'Check the official website for eligible academic or experience levels.',
+    });
+  } else if (!active || effectiveLevels.length === 0) {
     checks.push({
       id: 'req-level',
       requirement: `Study level: ${opp.level}`,
       status: 'Unknown',
       explanation: 'Set your target study level in Profile to check this.',
-    });
-  } else if (opp.studyLevels.includes('Check official site')) {
-    checks.push({
-      id: 'req-level',
-      requirement: `Study level: ${opp.level}`,
-      status: 'Needs confirmation',
-      explanation: 'Check the official website for eligible degree levels.',
     });
   } else {
     const matchesLevel = opp.studyLevels.some((l) => effectiveLevels.includes(l));

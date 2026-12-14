@@ -217,7 +217,7 @@ export const INITIAL_SOURCE_REGISTRY: SourceRegistryItem[] = [
     healthStatus: 'Not checked yet',
     relatedOpportunityIds: [],
   },
-  // 24 additional Ethiopian organisations (32 employers total)
+  // 25 additional Ethiopian organisations (33 employers total)
   {
     id: 'src-awash-bank',
     name: 'Awash Bank',
@@ -577,6 +577,25 @@ export const INITIAL_SOURCE_REGISTRY: SourceRegistryItem[] = [
     lastChange: 'No change recorded',
     healthStatus: 'Not checked yet',
     relatedOpportunityIds: [],
+  },
+  {
+    id: 'src-axum-sec',
+    name: 'AXUM SEC Technology PLC',
+    organisation: 'AXUM SEC Technology PLC',
+    type: 'Employer',
+    country: 'Ethiopia (Remote-first)',
+    reliability: 'A',
+    officialUrlDisplay: 'axumsec.com/hunters/careers/creative-technical-recruitment',
+    officialHref: 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    monitoringFrequencyTarget: 'High priority · daily',
+    lastChecked: '14 Dec 2026',
+    lastChange: 'Verified 3 open remote internships (Graphic Designer, Technical Content Writer, Social Media Manager)',
+    healthStatus: 'Healthy',
+    relatedOpportunityIds: [
+      'axum-sec-graphic-designer-multimedia-creator',
+      'axum-sec-technical-content-writer-cybersecurity-researcher',
+      'axum-sec-social-media-manager',
+    ],
   },
 ];
 

@@ -176,7 +176,9 @@ export function OpportunityCard({
       {/* Key details row */}
       <div className="mt-4 pt-4 border-t border-[#E6E5DD] grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
         <div>
-          <span className="text-[#737B74]">Funding: </span>
+          <span className="text-[#737B74]">
+            {opportunity.category === 'Internships' ? 'Pay / funding: ' : 'Funding: '}
+          </span>
           <span className="font-medium text-[#252B27]">{opportunity.funding}</span>
         </div>
         <div>

@@ -67,8 +67,9 @@ import {
 } from './utils/storage';
 import {
   computeDeadlineInfo,
+  getCurrentDateLabel,
+  getCurrentIsoDate,
   ORGANISATIONS_TO_FOLLOW,
-  REFERENCE_DATE_LABEL,
 } from './data/opportunities';
 import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from './data/adminWorkflowData';
 import { getSessionWithFallback } from './lib/authService';
@@ -289,7 +290,7 @@ export default function App() {
           id: dedupId,
           title: `Deadline reminder: ${opp.title}`,
           message: `${dl.badgeText} (${opp.deadlineDisplay}) — within your ${threshold}-day reminder window.`,
-          createdAt: REFERENCE_DATE_LABEL,
+          createdAt: getCurrentDateLabel(),
           read: false,
           type: 'deadline_reminder',
           opportunityId: opp.id,
@@ -446,14 +447,14 @@ export default function App() {
           opportunityId: id,
           status: 'Saved',
           notes: '',
-          updatedAt: REFERENCE_DATE_LABEL,
+          updatedAt: getCurrentDateLabel(),
           documentChecklist: {},
           reminderLeadTime: 'none',
           history: [
             {
               id: `th-${id}-${Date.now()}`,
-              date: REFERENCE_DATE_LABEL,
-              summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
+              date: getCurrentDateLabel(),
+              summary: `${getCurrentDateLabel()} — Added to tracker (Saved)`,
             },
           ],
         };
@@ -556,7 +557,7 @@ export default function App() {
       ? {
           ...existing,
           status,
-          updatedAt: REFERENCE_DATE_LABEL,
+          updatedAt: getCurrentDateLabel(),
           history:
             existing.status === status
               ? existing.history || []
@@ -565,8 +566,8 @@ export default function App() {
                     id: `th-${opportunityId}-${Date.now()}-${Math.random()
                       .toString(36)
                       .slice(2, 6)}`,
-                    date: REFERENCE_DATE_LABEL,
-                    summary: `${REFERENCE_DATE_LABEL} — Status changed from ${existing.status} to ${status}`,
+                    date: getCurrentDateLabel(),
+                    summary: `${getCurrentDateLabel()} — Status changed from ${existing.status} to ${status}`,
                   },
                   ...(existing.history || []),
                 ],
@@ -575,14 +576,14 @@ export default function App() {
           opportunityId,
           status,
           notes: '',
-          updatedAt: REFERENCE_DATE_LABEL,
+          updatedAt: getCurrentDateLabel(),
           documentChecklist: {},
           reminderLeadTime: 'none',
           history: [
             {
               id: `th-${opportunityId}-${Date.now()}`,
-              date: REFERENCE_DATE_LABEL,
-              summary: `${REFERENCE_DATE_LABEL} — Added to tracker (${status})`,
+              date: getCurrentDateLabel(),
+              summary: `${getCurrentDateLabel()} — Added to tracker (${status})`,
             },
           ],
         };
@@ -622,21 +623,21 @@ export default function App() {
       opportunityId,
       status: 'Saved',
       notes,
-      updatedAt: REFERENCE_DATE_LABEL,
+      updatedAt: getCurrentDateLabel(),
       documentChecklist: {},
       reminderLeadTime: 'none',
       history: [
         {
           id: `th-${opportunityId}-${Date.now()}`,
-          date: REFERENCE_DATE_LABEL,
-          summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
+          date: getCurrentDateLabel(),
+          summary: `${getCurrentDateLabel()} — Added to tracker (Saved)`,
         },
       ],
     };
     const next: TrackedApplication[] = exists
       ? tracker.map((t) =>
           t.opportunityId === opportunityId
-            ? { ...t, notes, updatedAt: REFERENCE_DATE_LABEL }
+            ? { ...t, notes, updatedAt: getCurrentDateLabel() }
             : t
         )
       : [...tracker, createdEntry];
@@ -686,21 +687,21 @@ export default function App() {
     const updatedEntry: TrackedApplication = existing
       ? {
           ...existing,
-          updatedAt: REFERENCE_DATE_LABEL,
+          updatedAt: getCurrentDateLabel(),
           documentChecklist: nextDocs,
         }
       : {
           opportunityId,
           status: 'Saved',
           notes: '',
-          updatedAt: REFERENCE_DATE_LABEL,
+          updatedAt: getCurrentDateLabel(),
           documentChecklist: nextDocs,
           reminderLeadTime: 'none',
           history: [
             {
               id: `th-${opportunityId}-${Date.now()}`,
-              date: REFERENCE_DATE_LABEL,
-              summary: `${REFERENCE_DATE_LABEL} — Added to tracker (Saved)`,
+              date: getCurrentDateLabel(),
+              summary: `${getCurrentDateLabel()} — Added to tracker (Saved)`,
             },
           ],
         };
@@ -742,12 +743,12 @@ export default function App() {
       ? {
           ...existing,
           reminderLeadTime: leadTime,
-          updatedAt: REFERENCE_DATE_LABEL,
+          updatedAt: getCurrentDateLabel(),
           history: [
             {
               id: `th-${opportunityId}-rem-${Date.now()}`,
-              date: REFERENCE_DATE_LABEL,
-              summary: `${REFERENCE_DATE_LABEL} — ${label}`,
+              date: getCurrentDateLabel(),
+              summary: `${getCurrentDateLabel()} — ${label}`,
             },
             ...(existing.history || []),
           ],
@@ -756,14 +757,14 @@ export default function App() {
           opportunityId,
           status: 'Saved',
           notes: '',
-          updatedAt: REFERENCE_DATE_LABEL,
+          updatedAt: getCurrentDateLabel(),
           documentChecklist: {},
           reminderLeadTime: leadTime,
           history: [
             {
               id: `th-${opportunityId}-rem-${Date.now()}`,
-              date: REFERENCE_DATE_LABEL,
-              summary: `${REFERENCE_DATE_LABEL} — Added to tracker & ${label.toLowerCase()}`,
+              date: getCurrentDateLabel(),
+              summary: `${getCurrentDateLabel()} — Added to tracker & ${label.toLowerCase()}`,
             },
           ],
         };
@@ -820,7 +821,7 @@ export default function App() {
       id: localTempId,
       name: cleanName,
       filters: { ...searchFilters },
-      createdAt: REFERENCE_DATE_LABEL,
+      createdAt: getCurrentDateLabel(),
     };
     const nextSearches = [newSearch, ...savedSearches];
     setSavedSearches(nextSearches);
@@ -839,7 +840,7 @@ export default function App() {
         message: `${
           matchCount === 1 ? '1 verified listing matches' : `${matchCount} verified listings match`
         } your saved filter set right now.`,
-        createdAt: REFERENCE_DATE_LABEL,
+        createdAt: getCurrentDateLabel(),
         read: false,
         type: 'saved_search',
         savedSearchId: newSearch.id,
@@ -1069,13 +1070,14 @@ export default function App() {
     saveDemoUser(user);
     setSyncBanner(null);
 
-    if (supabase && user.id) {
-      setSupabaseUserId(user.id);
+    const uid = user.id;
+    if (supabase && uid) {
+      setSupabaseUserId(uid);
       setUserSyncLoaded(false);
 
       loadUserSyncedData(
         {
-          id: user.id,
+          id: uid,
           email: user.email,
           name: user.name,
           university: user.university,
@@ -1084,7 +1086,7 @@ export default function App() {
         organisations
       ).then((syncRes) => {
         if (syncRes.ok && syncRes.data) {
-          const deviceNotes = loadUserDeviceNotes(user.id);
+          const deviceNotes = loadUserDeviceNotes(uid);
           setProfile(syncRes.data.profile);
           setFollowedOrgIds(syncRes.data.followedOrgIds);
           setSavedIds(syncRes.data.savedIds);
@@ -1139,7 +1141,7 @@ export default function App() {
       opportunityTitle,
       reason,
       details,
-      createdAt: '2026-12-10',
+      createdAt: getCurrentIsoDate(),
     };
     const next = [newReport, ...reports];
     setReports(next);

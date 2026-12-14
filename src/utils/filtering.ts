@@ -213,8 +213,9 @@ export function filterAndSortOpportunities(
       const dlB = computeDeadlineInfo(b);
       const rank = (dl: ReturnType<typeof computeDeadlineInfo>) => {
         if (!dl.isClosed && !dl.isUnconfirmed && dl.daysLeft !== null) return 0;
-        if (dl.isUnconfirmed) return 1;
-        return 2;
+        if (!dl.isClosed && !dl.isUnconfirmed) return 1;
+        if (dl.isUnconfirmed) return 2;
+        return 3;
       };
       const rA = rank(dlA);
       const rB = rank(dlB);

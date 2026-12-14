@@ -1,8 +1,62 @@
-import { Opportunity, OrganisationToFollow } from '../types';
+import { AvailabilityStatus, Opportunity, OrganisationToFollow } from '../types';
 
-// Reference date per application specification: 10 December 2026
-export const REFERENCE_DATE_ISO = '2026-12-10T00:00:00Z';
-export const REFERENCE_DATE_LABEL = '10 Dec 2026';
+const MS_PER_DAY = 1000 * 60 * 60 * 24;
+
+export function getCurrentIsoDate(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+export function getCurrentDateLabel(now: Date = new Date()): string {
+  return now.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+export function getCurrentDateLongLabel(now: Date = new Date()): string {
+  return now.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function getDeadlineCalendarDiffDays(deadlineIso: string, now: Date): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(deadlineIso.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const deadlineUtcMidnight = Date.UTC(year, month, day);
+  const todayUtcMidnight = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate()
+  );
+  return Math.round((deadlineUtcMidnight - todayUtcMidnight) / MS_PER_DAY);
+}
+
+export function deriveAvailabilityFromDeadline(
+  status: 'open' | 'closed' | 'verification_pending',
+  deadlineIso: string | null,
+  now: Date = new Date()
+): AvailabilityStatus {
+  if (status === 'closed') return 'Closed';
+  if (status === 'verification_pending') return 'Check official site';
+  if (!deadlineIso) return 'Open';
+
+  const deadlineTime = new Date(deadlineIso).getTime();
+  if (Number.isNaN(deadlineTime)) return 'Open';
+  if (now.getTime() > deadlineTime) return 'Closed';
+
+  const daysLeft = getDeadlineCalendarDiffDays(deadlineIso, now);
+  if (daysLeft === null) return 'Open';
+  if (daysLeft < 0) return 'Closed';
+  return daysLeft <= 14 ? 'Closing soon' : 'Open';
+}
 
 export interface DeadlineComputed {
   isClosed: boolean;
@@ -14,9 +68,10 @@ export interface DeadlineComputed {
   tone: 'danger' | 'warning' | 'success' | 'neutral';
 }
 
-export function computeDeadlineInfo(opportunity: Opportunity): DeadlineComputed {
-  const refTime = new Date(REFERENCE_DATE_ISO).getTime();
-
+export function computeDeadlineInfo(
+  opportunity: Opportunity,
+  now: Date = new Date()
+): DeadlineComputed {
   if (
     opportunity.availabilityStatus === 'Closed' ||
     opportunity.adminStatus === 'Closed' ||
@@ -34,6 +89,21 @@ export function computeDeadlineInfo(opportunity: Opportunity): DeadlineComputed 
   }
 
   if (!opportunity.deadlineIso) {
+    if (
+      opportunity.availabilityStatus === 'Open' &&
+      opportunity.verificationStatus === 'Verified'
+    ) {
+      return {
+        isClosed: false,
+        isClosingSoon: false,
+        isUnconfirmed: false,
+        daysLeft: null,
+        badgeText: 'Open',
+        detailText: opportunity.deadlineDisplay,
+        tone: 'success',
+      };
+    }
+
     return {
       isClosed: false,
       isClosingSoon: false,
@@ -58,18 +128,45 @@ export function computeDeadlineInfo(opportunity: Opportunity): DeadlineComputed 
     };
   }
 
-  const diffMs = deadlineTime - refTime;
-  const daysLeft = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffMs < 0) {
+  if (now.getTime() > deadlineTime) {
     return {
       isClosed: true,
       isClosingSoon: false,
       isUnconfirmed: false,
-      daysLeft: 0,
+      daysLeft: null,
       badgeText: 'Closed',
       detailText: `Closed (${opportunity.deadlineDisplay})`,
       tone: 'danger',
+    };
+  }
+
+  const calendarDays = getDeadlineCalendarDiffDays(opportunity.deadlineIso, now);
+  const daysLeft =
+    calendarDays !== null
+      ? calendarDays
+      : Math.floor((deadlineTime - now.getTime()) / MS_PER_DAY);
+
+  if (daysLeft < 0) {
+    return {
+      isClosed: true,
+      isClosingSoon: false,
+      isUnconfirmed: false,
+      daysLeft: null,
+      badgeText: 'Closed',
+      detailText: `Closed (${opportunity.deadlineDisplay})`,
+      tone: 'danger',
+    };
+  }
+
+  if (daysLeft === 0) {
+    return {
+      isClosed: false,
+      isClosingSoon: true,
+      isUnconfirmed: false,
+      daysLeft: 0,
+      badgeText: 'Closing today',
+      detailText: `Closing today (${opportunity.deadlineDisplay})`,
+      tone: 'warning',
     };
   }
 
@@ -81,7 +178,7 @@ export function computeDeadlineInfo(opportunity: Opportunity): DeadlineComputed 
       isUnconfirmed: false,
       daysLeft,
       badgeText: `Closing soon · ${daysLeft} ${dayWord} left`,
-      detailText: `${daysLeft} ${dayWord} left from ${REFERENCE_DATE_LABEL}`,
+      detailText: `${daysLeft} ${dayWord} left`,
       tone: 'warning',
     };
   }
@@ -92,7 +189,7 @@ export function computeDeadlineInfo(opportunity: Opportunity): DeadlineComputed 
     isUnconfirmed: false,
     daysLeft,
     badgeText: `Open · ${daysLeft} days left`,
-    detailText: `${daysLeft} days left from ${REFERENCE_DATE_LABEL}`,
+    detailText: `${daysLeft} days left`,
     tone: 'success',
   };
 }
@@ -124,7 +221,7 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
     sourceUrl: 'https://www.daad.de',
     publishedDate: 'Check official site',
     discoveredDate: '2026-12-10',
-    lastVerifiedDate: '2026-12-10',
+    lastVerifiedDate: '2026-12-14',
     verificationStatus: 'Verified',
     availabilityStatus: 'Closing soon',
     adminStatus: 'Published',
@@ -149,6 +246,11 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       eligibilityConfirmed: true,
     },
     changeHistory: [
+      {
+        id: 'hist-daad-phd-3',
+        date: '14 Dec 2026',
+        summary: '14 Dec 2026 — Re-verified open; deadline remains 21 December 2026 midnight CET',
+      },
       {
         id: 'hist-daad-phd-1',
         date: '10 Dec 2026',
@@ -189,7 +291,7 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       'https://www.sciencespo.fr/students/en/fees-funding/financial-aid/mastercard-foundation',
     publishedDate: 'Check official site',
     discoveredDate: '2026-12-10',
-    lastVerifiedDate: '2026-12-10',
+    lastVerifiedDate: '2026-12-14',
     verificationStatus: 'Verified',
     availabilityStatus: 'Closing soon',
     adminStatus: 'Published',
@@ -214,6 +316,11 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       eligibilityConfirmed: true,
     },
     changeHistory: [
+      {
+        id: 'hist-sciencespo-3',
+        date: '14 Dec 2026',
+        summary: '14 Dec 2026 — Re-verified; scholarship-request deadline confirmed 14 December 2026',
+      },
       {
         id: 'hist-sciencespo-1',
         date: '10 Dec 2026',
@@ -259,7 +366,7 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
     sourceUrl: 'https://www.chevening.org',
     publishedDate: 'Check official site',
     discoveredDate: '2026-12-10',
-    lastVerifiedDate: '2026-12-10',
+    lastVerifiedDate: '2026-12-14',
     verificationStatus: 'Verified',
     availabilityStatus: 'Closed',
     adminStatus: 'Closed',
@@ -282,6 +389,12 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       eligibilityConfirmed: true,
     },
     changeHistory: [
+      {
+        id: 'hist-chevening-3',
+        date: '14 Dec 2026',
+        summary:
+          '14 Dec 2026 — Re-verified Closed / Historical (2027/28 deadline passed 6 Oct 2026 11:00 UTC)',
+      },
       {
         id: 'hist-chevening-1',
         date: '10 Dec 2026',
@@ -320,7 +433,7 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
     sourceUrl: 'https://www.daad.de/go/en/stipa10000486',
     publishedDate: 'Check official site',
     discoveredDate: '2026-12-10',
-    lastVerifiedDate: '2026-12-10',
+    lastVerifiedDate: '2026-12-14',
     verificationStatus: 'Verified',
     availabilityStatus: 'Closed',
     adminStatus: 'Closed',
@@ -343,6 +456,12 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
       eligibilityConfirmed: true,
     },
     changeHistory: [
+      {
+        id: 'hist-daad-jimma-3',
+        date: '14 Dec 2026',
+        summary:
+          '14 Dec 2026 — Re-verified Closed / Historical (Sept 2027 intake deadline passed 12 Nov 2026)',
+      },
       {
         id: 'hist-daad-jimma-1',
         date: '10 Dec 2026',
@@ -413,6 +532,12 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
     },
     changeHistory: [
       {
+        id: 'hist-mc-aau-3',
+        date: '14 Dec 2026',
+        summary:
+          '14 Dec 2026 — Re-checked official site; no confirmed current-cycle deadline (remains Verification pending)',
+      },
+      {
         id: 'hist-mc-aau-1',
         date: '10 Dec 2026',
         summary:
@@ -480,6 +605,12 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
     },
     changeHistory: [
       {
+        id: 'hist-mc-partner-3',
+        date: '14 Dec 2026',
+        summary:
+          '14 Dec 2026 — Re-checked official directory; deadlines continue to vary by partner university (remains Verification pending)',
+      },
+      {
         id: 'hist-mc-partner-1',
         date: '10 Dec 2026',
         summary:
@@ -489,6 +620,177 @@ export const INITIAL_OPPORTUNITIES: Opportunity[] = [
         id: 'hist-mc-partner-2',
         date: '10 Dec 2026',
         summary: '10 Dec 2026 — Discovered from Mastercard Foundation Scholars Program directory',
+      },
+    ],
+  },
+  {
+    id: 'axum-sec-graphic-designer-multimedia-creator',
+    title: 'Graphic Designer & Multimedia Creator',
+    category: 'Internships',
+    org: 'AXUM SEC Technology PLC',
+    description:
+      'Open remote-first internship at AXUM SEC Technology PLC (Accepting Applications, Intern). Official recruitment page does not list a closing deadline or stated pay amount.',
+    country: 'Ethiopia',
+    location: 'Ethiopia (Remote-first)',
+    arrangement: 'Remote',
+    eligibleNationalities: 'Check official site',
+    fields: ['Technology', 'Software Engineering', 'Design & Multimedia'],
+    level: 'Intern',
+    studyLevels: ['Check official site'],
+    skills: [],
+    funding: 'Not stated — page says competitive / disclosed on request',
+    fundingType: 'Check official site',
+    experienceRequirement: 'Check official site',
+    duration: 'Check official site',
+    deadlineIso: null,
+    deadlineDisplay: 'Deadline not listed — check official page',
+    officialUrl: 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    sourceUrl: 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    publishedDate: 'Check official site',
+    discoveredDate: '2026-12-14',
+    lastVerifiedDate: '2026-12-14',
+    verificationStatus: 'Verified',
+    availabilityStatus: 'Open',
+    adminStatus: 'Published',
+    eligibilitySummary: [
+      'Official page status: ACCEPTING APPLICATIONS (Internship, Remote-first, Intern)',
+      'Listed among 3 open roles on AXUM SEC Technology PLC creative & technical recruitment page',
+      'Check the official recruitment page for specific portfolio, eligibility, and application instructions (no deadline listed)',
+    ],
+    requiredDocuments: [
+      'Check official page (axumsec.com/hunters/careers/creative-technical-recruitment)',
+    ],
+    applicationSteps: [
+      'Open the official AXUM SEC Technology PLC recruitment page (axumsec.com/hunters/careers/creative-technical-recruitment).',
+      'Review the Graphic Designer & Multimedia Creator internship expectations and remote-first terms.',
+      'Submit your application directly via the official AXUM SEC recruitment page (no closing date listed).',
+    ],
+    verificationChecklist: {
+      officialUrlChecked: true,
+      deadlineConfirmed: false,
+      fundingVerified: true,
+      eligibilityConfirmed: false,
+    },
+    changeHistory: [
+      {
+        id: 'hist-axum-design-1',
+        date: '14 Dec 2026',
+        summary:
+          '14 Dec 2026 — Verified live on official page axumsec.com/hunters/careers/creative-technical-recruitment (Accepting Applications, Remote-first; publication date & deadline not stated; compensation stated as competitive / disclosed on request)',
+      },
+    ],
+  },
+  {
+    id: 'axum-sec-technical-content-writer-cybersecurity-researcher',
+    title: 'Technical Content Writer / Cybersecurity Researcher',
+    category: 'Internships',
+    org: 'AXUM SEC Technology PLC',
+    description:
+      'Open remote-first internship at AXUM SEC Technology PLC (Accepting Applications, Intern). Official recruitment page does not list a closing deadline or stated pay amount.',
+    country: 'Ethiopia',
+    location: 'Ethiopia (Remote-first)',
+    arrangement: 'Remote',
+    eligibleNationalities: 'Check official site',
+    fields: ['Cybersecurity', 'Technology', 'Software Engineering'],
+    level: 'Intern',
+    studyLevels: ['Check official site'],
+    skills: [],
+    funding: 'Not stated — page says competitive / disclosed on request',
+    fundingType: 'Check official site',
+    experienceRequirement: 'Check official site',
+    duration: 'Check official site',
+    deadlineIso: null,
+    deadlineDisplay: 'Deadline not listed — check official page',
+    officialUrl: 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    sourceUrl: 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    publishedDate: 'Check official site',
+    discoveredDate: '2026-12-14',
+    lastVerifiedDate: '2026-12-14',
+    verificationStatus: 'Verified',
+    availabilityStatus: 'Open',
+    adminStatus: 'Published',
+    eligibilitySummary: [
+      'Official page status: ACCEPTING APPLICATIONS (Internship, Remote-first, Intern)',
+      'Listed among 3 open roles on AXUM SEC Technology PLC creative & technical recruitment page',
+      'Check the official recruitment page for specific writing, cybersecurity research, and eligibility details (no deadline listed)',
+    ],
+    requiredDocuments: [
+      'Check official page (axumsec.com/hunters/careers/creative-technical-recruitment)',
+    ],
+    applicationSteps: [
+      'Open the official AXUM SEC Technology PLC recruitment page (axumsec.com/hunters/careers/creative-technical-recruitment).',
+      'Review the Technical Content Writer / Cybersecurity Researcher internship details and remote-first terms.',
+      'Submit your application directly via the official AXUM SEC recruitment page (no closing date listed).',
+    ],
+    verificationChecklist: {
+      officialUrlChecked: true,
+      deadlineConfirmed: false,
+      fundingVerified: true,
+      eligibilityConfirmed: false,
+    },
+    changeHistory: [
+      {
+        id: 'hist-axum-writer-1',
+        date: '14 Dec 2026',
+        summary:
+          '14 Dec 2026 — Verified live on official page axumsec.com/hunters/careers/creative-technical-recruitment (Accepting Applications, Remote-first; publication date & deadline not stated; compensation stated as competitive / disclosed on request)',
+      },
+    ],
+  },
+  {
+    id: 'axum-sec-social-media-manager',
+    title: 'Social Media Manager',
+    category: 'Internships',
+    org: 'AXUM SEC Technology PLC',
+    description:
+      'Open remote-first internship at AXUM SEC Technology PLC (Accepting Applications, Intern). Official recruitment page does not list a closing deadline or stated pay amount.',
+    country: 'Ethiopia',
+    location: 'Ethiopia (Remote-first)',
+    arrangement: 'Remote',
+    eligibleNationalities: 'Check official site',
+    fields: ['Technology', 'Business and Finance', 'Communications'],
+    level: 'Intern',
+    studyLevels: ['Check official site'],
+    skills: [],
+    funding: 'Not stated — page says competitive / disclosed on request',
+    fundingType: 'Check official site',
+    experienceRequirement: 'Check official site',
+    duration: 'Check official site',
+    deadlineIso: null,
+    deadlineDisplay: 'Deadline not listed — check official page',
+    officialUrl: 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    sourceUrl: 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    publishedDate: 'Check official site',
+    discoveredDate: '2026-12-14',
+    lastVerifiedDate: '2026-12-14',
+    verificationStatus: 'Verified',
+    availabilityStatus: 'Open',
+    adminStatus: 'Published',
+    eligibilitySummary: [
+      'Official page status: ACCEPTING APPLICATIONS (Internship, Remote-first, Intern)',
+      'Listed among 3 open roles on AXUM SEC Technology PLC creative & technical recruitment page',
+      'Check the official recruitment page for specific eligibility and application instructions (no deadline listed)',
+    ],
+    requiredDocuments: [
+      'Check official page (axumsec.com/hunters/careers/creative-technical-recruitment)',
+    ],
+    applicationSteps: [
+      'Open the official AXUM SEC Technology PLC recruitment page (axumsec.com/hunters/careers/creative-technical-recruitment).',
+      'Review the Social Media Manager internship details and remote-first terms.',
+      'Submit your application directly via the official AXUM SEC recruitment page (no closing date listed).',
+    ],
+    verificationChecklist: {
+      officialUrlChecked: true,
+      deadlineConfirmed: false,
+      fundingVerified: true,
+      eligibilityConfirmed: false,
+    },
+    changeHistory: [
+      {
+        id: 'hist-axum-social-1',
+        date: '14 Dec 2026',
+        summary:
+          '14 Dec 2026 — Verified live on official page axumsec.com/hunters/careers/creative-technical-recruitment (Accepting Applications, Remote-first; publication date & deadline not stated; compensation stated as competitive / disclosed on request)',
       },
     ],
   },
@@ -809,6 +1111,17 @@ export const ORGANISATIONS_TO_FOLLOW: OrganisationToFollow[] = [
     fields: ['Engineering', 'Business and Finance'],
     officialUrl: null,
     note: ORG_NOTE,
+  },
+  // Added 1 organisation with 3 verified open remote internships (total 33 organisations)
+  {
+    id: 'org-axum-sec',
+    name: 'AXUM SEC Technology PLC',
+    sector: 'Technology',
+    descriptor: 'Cybersecurity & Technology',
+    location: 'Ethiopia (Remote-first)',
+    fields: ['Cybersecurity', 'Software Engineering', 'Business and Finance'],
+    officialUrl: 'https://www.axumsec.com/hunters/careers/creative-technical-recruitment',
+    note: '3 verified open remote internships accepting applications (checked 2026-12-14).',
   },
 ];
 

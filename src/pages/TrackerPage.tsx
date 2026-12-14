@@ -18,7 +18,11 @@ import {
   TrackedApplication,
   TrackerStatus,
 } from '../types';
-import { computeDeadlineInfo, ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
+import {
+  computeDeadlineInfo,
+  getCurrentDateLabel,
+  ORGANISATIONS_TO_FOLLOW,
+} from '../data/opportunities';
 import { STANDARD_APPLICATION_DOCUMENTS } from '../utils/storage';
 
 interface TrackerPageProps {
@@ -84,14 +88,14 @@ export function TrackerPage({
         opp,
         status: entry?.status || ('Saved' as TrackerStatus),
         notes: entry?.notes || '',
-        updatedAt: entry?.updatedAt || '10 Dec 2026',
+        updatedAt: entry?.updatedAt || getCurrentDateLabel(),
         documentChecklist: entry?.documentChecklist || {},
         reminderLeadTime: entry?.reminderLeadTime || ('none' as ReminderLeadTime),
         history: entry?.history || [
           {
             id: `th-${id}-init`,
-            date: entry?.updatedAt || '10 Dec 2026',
-            summary: `${entry?.updatedAt || '10 Dec 2026'} — Added to tracker (${entry?.status || 'Saved'})`,
+            date: entry?.updatedAt || getCurrentDateLabel(),
+            summary: `${entry?.updatedAt || getCurrentDateLabel()} — Added to tracker (${entry?.status || 'Saved'})`,
           },
         ],
         deadline: computeDeadlineInfo(opp),
@@ -120,8 +124,8 @@ export function TrackerPage({
             Application tracker
           </h1>
           <p className="mt-1.5 text-[15px] text-[#737B74]">
-            Track saved scholarships, tick off required documents, set local deadline reminders,
-            and review your status history from 10 Dec 2026. Stored locally in your browser.
+            Track saved opportunities, tick off required documents, set local deadline reminders,
+            and review your status history. Stored locally in your browser.
           </p>
         </div>
 
@@ -295,7 +299,9 @@ export function TrackerPage({
                       </div>
                     ) : (
                       <span className="text-[12px] font-heading font-semibold text-[#737B74]">
-                        Verification pending
+                        {opp.verificationStatus === 'Verification pending'
+                          ? 'Verification pending'
+                          : 'Deadline not listed'}
                       </span>
                     )}
                   </div>
@@ -418,7 +424,7 @@ export function TrackerPage({
             onClick={() => onNavigate('internships')}
             className="text-[13px] font-heading font-semibold text-[#214C3A] hover:underline"
           >
-            View all 32 organisations
+            View all {organisations.length} organisations
           </button>
         </div>
 

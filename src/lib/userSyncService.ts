@@ -13,6 +13,7 @@ import {
 import { DEFAULT_FILTERS } from '../utils/filtering';
 import { DEFAULT_PROFILE } from '../utils/storage';
 import { formatSavedSearchSummary } from '../pages/SavedSearchesPage';
+import { getCurrentDateLabel } from '../data/opportunities';
 import { normalizeMatchKey } from './dataService';
 import { supabase } from './supabaseClient';
 
@@ -46,9 +47,9 @@ function reminderDaysToLeadTime(days: number | null | undefined): ReminderLeadTi
 }
 
 function formatDbTimestampLabel(iso?: string | null): string {
-  if (!iso) return '10 Dec 2026';
+  if (!iso) return getCurrentDateLabel();
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '10 Dec 2026';
+  if (Number.isNaN(d.getTime())) return getCurrentDateLabel();
   return d.toLocaleDateString('en-GB', {
     day: '2-digit',
     month: 'short',
@@ -261,7 +262,7 @@ export async function loadUserSyncedData(
       const history: TrackerHistoryEntry[] = Array.isArray(row.history)
         ? (row.history as TrackerHistoryEntry[])
         : [];
-      const latestDate = history[0]?.date || '10 Dec 2026';
+      const latestDate = history[0]?.date || getCurrentDateLabel();
 
       trackerMap.set(opp.id, {
         opportunityId: opp.id,
@@ -281,7 +282,7 @@ export async function loadUserSyncedData(
           opportunityId: oppId,
           status: 'Saved',
           notes: '',
-          updatedAt: '10 Dec 2026',
+          updatedAt: getCurrentDateLabel(),
           documentChecklist: docs,
           reminderLeadTime: 'none',
           history: [],

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FileText, Pencil, Plus, Trash2, Check, X } from 'lucide-react';
 import { PageRoute, VaultDocumentItem, VaultDocumentStatus } from '../types';
 import { STANDARD_APPLICATION_DOCUMENTS } from '../utils/storage';
+import { getCurrentDateLabel } from '../data/opportunities';
 
 interface DocumentVaultPageProps {
   documents: VaultDocumentItem[];
@@ -30,7 +31,7 @@ export function DocumentVaultPage({
         id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: trimmed,
         status: newStatus,
-        updatedAt: '10 Dec 2026',
+        updatedAt: getCurrentDateLabel(),
       },
       ...documents,
     ];
@@ -42,7 +43,7 @@ export function DocumentVaultPage({
   const handleStatusChange = (id: string, status: VaultDocumentStatus) => {
     onSaveDocuments(
       documents.map((doc) =>
-        doc.id === id ? { ...doc, status, updatedAt: '10 Dec 2026' } : doc
+        doc.id === id ? { ...doc, status, updatedAt: getCurrentDateLabel() } : doc
       )
     );
   };
@@ -61,7 +62,7 @@ export function DocumentVaultPage({
     if (!trimmed) return;
     onSaveDocuments(
       documents.map((doc) =>
-        doc.id === id ? { ...doc, name: trimmed, updatedAt: '10 Dec 2026' } : doc
+        doc.id === id ? { ...doc, name: trimmed, updatedAt: getCurrentDateLabel() } : doc
       )
     );
     setEditingId(null);

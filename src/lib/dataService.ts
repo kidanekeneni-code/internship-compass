@@ -1,6 +1,5 @@
 import {
   AdminStatus,
-  AvailabilityStatus,
   DataSourceInfo,
   Opportunity,
   OrganisationSector,
@@ -8,9 +7,9 @@ import {
   VerificationStatus,
 } from '../types';
 import {
+  deriveAvailabilityFromDeadline,
   INITIAL_OPPORTUNITIES,
   ORGANISATIONS_TO_FOLLOW,
-  REFERENCE_DATE_ISO,
 } from '../data/opportunities';
 import { loadOpportunities } from '../utils/storage';
 import { supabase } from './supabaseClient';
@@ -78,23 +77,6 @@ function formatDeadlineEnGb(iso: string): string {
   });
 }
 
-function deriveAvailabilityFromDeadline(
-  status: DbOpportunityRow['status'],
-  deadlineIso: string | null
-): AvailabilityStatus {
-  if (status === 'closed') return 'Closed';
-  if (status === 'verification_pending') return 'Check official site';
-  if (!deadlineIso) return 'Open';
-
-  const deadlineMs = new Date(deadlineIso).getTime();
-  const refMs = new Date(REFERENCE_DATE_ISO).getTime();
-  if (Number.isNaN(deadlineMs)) return 'Open';
-  const diffMs = deadlineMs - refMs;
-  if (diffMs < 0) return 'Closed';
-  const daysLeft = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  return daysLeft <= 14 ? 'Closing soon' : 'Open';
-}
-
 export function mapDbOrganisations(rows: DbOrganisationRow[]): OrganisationToFollow[] {
   const localByName = new Map<string, OrganisationToFollow>();
   for (const org of ORGANISATIONS_TO_FOLLOW) {
@@ -156,21 +138,23 @@ export function mapDbOpportunities(
       ? sameDeadlineInstant && local?.deadlineDisplay
         ? local.deadlineDisplay
         : formatDeadlineEnGb(deadlineIso)
-      : local && !local.deadlineIso
-        ? local.deadlineDisplay
-        : 'Check official site';
+      : row.status === 'open'
+        ? local?.deadlineDisplay || 'Deadline not listed — check official page'
+        : local && !local.deadlineIso
+          ? local.deadlineDisplay
+          : 'Check official site';
 
     const verificationStatus: VerificationStatus =
       row.status === 'verification_pending' ? 'Verification pending' : 'Verified';
 
+    const availabilityStatus = deriveAvailabilityFromDeadline(row.status, deadlineIso);
+
     const adminStatus: AdminStatus =
-      row.status === 'closed'
+      row.status === 'closed' || availabilityStatus === 'Closed'
         ? 'Closed'
         : row.status === 'verification_pending'
           ? 'Verification pending'
           : 'Published';
-
-    const availabilityStatus = deriveAvailabilityFromDeadline(row.status, deadlineIso);
 
     const fundingText = row.funding?.trim() || local?.funding || 'Check official site';
     const fundingLower = fundingText.toLowerCase();
@@ -191,7 +175,9 @@ export function mapDbOpportunities(
           : row.eligibility.trim()
         : local?.eligibleNationalities || 'Check official site';
 
-    const publishedDate = row.published_at ? row.published_at.slice(0, 10) : 'Check official site';
+    const publishedDate = row.published_at
+      ? row.published_at.slice(0, 10)
+      : local?.publishedDate || 'Check official site';
     const discoveredDate = row.discovered_at
       ? row.discovered_at.slice(0, 10)
       : local?.discoveredDate || 'Check official site';

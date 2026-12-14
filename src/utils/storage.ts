@@ -13,7 +13,7 @@ import {
   TrackedApplication,
   VaultDocumentItem,
 } from '../types';
-import { INITIAL_OPPORTUNITIES } from '../data/opportunities';
+import { getCurrentDateLabel, INITIAL_OPPORTUNITIES } from '../data/opportunities';
 import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from '../data/adminWorkflowData';
 
 const KEYS = {
@@ -119,23 +119,61 @@ export function loadOpportunities(): Opportunity[] {
   if (!stored || !Array.isArray(stored) || stored.length === 0) {
     return INITIAL_OPPORTUNITIES;
   }
-  return stored.map((item) => {
-    if (item.changeHistory && item.changeHistory.length > 0) return item;
-    const seeded = INITIAL_OPPORTUNITIES.find((init) => init.id === item.id);
-    if (seeded?.changeHistory) {
-      return { ...item, changeHistory: seeded.changeHistory };
+
+  const storedById = new Map<string, Opportunity>();
+  for (const item of stored) {
+    storedById.set(item.id, item);
+  }
+
+  const mergedInitial = INITIAL_OPPORTUNITIES.map((init) => {
+    const existing = storedById.get(init.id);
+    if (!existing) return init;
+
+    const initHasNewerVerification =
+      init.lastVerifiedDate !== 'Check official site' &&
+      (existing.lastVerifiedDate === 'Check official site' ||
+        init.lastVerifiedDate > existing.lastVerifiedDate);
+
+    if (initHasNewerVerification) {
+      return {
+        ...existing,
+        lastVerifiedDate: init.lastVerifiedDate,
+        availabilityStatus: init.availabilityStatus,
+        changeHistory: init.changeHistory,
+      };
     }
-    return {
-      ...item,
-      changeHistory: [
-        {
-          id: `hist-${item.id}-init`,
-          date: item.discoveredDate || '10 Dec 2026',
-          summary: `${item.discoveredDate || '10 Dec 2026'} — Added to local directory (${item.verificationStatus})`,
-        },
-      ],
-    };
+
+    if (!existing.changeHistory || existing.changeHistory.length === 0) {
+      return {
+        ...existing,
+        changeHistory: init.changeHistory,
+      };
+    }
+    return existing;
   });
+
+  const initialIds = new Set(INITIAL_OPPORTUNITIES.map((o) => o.id));
+  const customStored = stored
+    .filter((item) => !initialIds.has(item.id))
+    .map((item) => {
+      if (item.changeHistory && item.changeHistory.length > 0) return item;
+      const fallbackDate =
+        item.discoveredDate && item.discoveredDate !== 'Check official site'
+          ? item.discoveredDate
+          : getCurrentDateLabel();
+      return {
+        ...item,
+        changeHistory: [
+          {
+            id: `hist-${item.id}-init`,
+            date: fallbackDate,
+            summary: `${fallbackDate} — Added to local directory (${item.verificationStatus})`,
+          },
+        ],
+      };
+    });
+
+  return [...mergedInitial, ...customStored];
 }
 
 export function saveOpportunities(items: Opportunity[]): void {
@@ -167,8 +205,8 @@ export function loadTracker(): TrackedApplication[] {
         : [
             {
               id: `th-${entry.opportunityId}-init`,
-              date: entry.updatedAt || '10 Dec 2026',
-              summary: `${entry.updatedAt || '10 Dec 2026'} — Added to tracker (${entry.status})`,
+              date: entry.updatedAt || getCurrentDateLabel(),
+              summary: `${entry.updatedAt || getCurrentDateLabel()} — Added to tracker (${entry.status})`,
             },
           ],
   }));

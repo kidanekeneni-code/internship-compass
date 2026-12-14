@@ -21,7 +21,11 @@ import {
   TrackedApplication,
   TrackerStatus,
 } from '../types';
-import { computeDeadlineInfo, ORGANISATIONS_TO_FOLLOW } from '../data/opportunities';
+import {
+  computeDeadlineInfo,
+  getCurrentDateLabel,
+  ORGANISATIONS_TO_FOLLOW,
+} from '../data/opportunities';
 import { applyFeedFilterAndOrder } from '../utils/filtering';
 import { hasActiveProfile } from '../utils/matching';
 import { calculateProfileCompletion } from '../utils/storage';
@@ -99,7 +103,7 @@ export function DashboardPage({
 
   const upcomingDeadlines = visible
     .map((opp) => ({ opp, dl: computeDeadlineInfo(opp) }))
-    .filter((item) => !item.dl.isClosed && !item.dl.isUnconfirmed)
+    .filter((item) => !item.dl.isClosed && !item.dl.isUnconfirmed && item.dl.daysLeft !== null)
     .sort((a, b) => (a.dl.daysLeft ?? 999) - (b.dl.daysLeft ?? 999));
 
   const savedOpportunities = visible.filter((o) => savedIds.includes(o.id));
@@ -257,7 +261,7 @@ export function DashboardPage({
             {
               page: 'calendar' as PageRoute,
               title: 'Opportunity Calendar',
-              note: 'Confirmed dates (Dec 2026)',
+              note: 'Confirmed dates & open roles',
               icon: Calendar,
             },
             {
@@ -315,7 +319,7 @@ export function DashboardPage({
             <h2 className="font-heading text-[18px] font-bold text-[#252B27]">
               Upcoming deadlines
             </h2>
-            <span className="text-[12px] text-[#737B74]">From 10 Dec 2026</span>
+            <span className="text-[12px] text-[#737B74]">From {getCurrentDateLabel()}</span>
           </div>
 
           {upcomingDeadlines.length > 0 ? (

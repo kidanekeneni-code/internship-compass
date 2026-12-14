@@ -48,7 +48,7 @@ const CATEGORIES: {
   note: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { name: 'Internships', note: 'Follow Ethiopian employers for openings', icon: Briefcase },
+  { name: 'Internships', note: 'Verified open roles & Ethiopian employers', icon: Briefcase },
   { name: 'Scholarships', note: 'Verified global & regional awards', icon: GraduationCap },
   { name: 'Jobs', note: 'Early-career graduate pathways', icon: Building2 },
   { name: 'Research', note: 'Doctoral & laboratory fellowships', icon: Microscope },
@@ -71,7 +71,7 @@ const HOME_FEED_TABS: { id: FeedTab; label: string; description: string }[] = [
   {
     id: 'closing_soon',
     label: 'Closing Soon',
-    description: 'Verified open programmes with confirmed upcoming deadlines from 10 Dec 2026.',
+    description: 'Verified open programmes with confirmed upcoming deadlines.',
   },
   {
     id: 'fully_funded',
@@ -566,8 +566,8 @@ export function HomePage({
               Ready to plan your next step?
             </h2>
             <p className="mt-2 text-[15px] text-white/85">
-              Compare verified scholarships closing soon, follow Ethiopian employers for internship
-              alerts, and organise your deadlines in one place.
+              Compare verified scholarships closing soon, explore open internships, follow Ethiopian
+              employers, and organise your deadlines in one place.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
