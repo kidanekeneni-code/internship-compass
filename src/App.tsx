@@ -22,6 +22,7 @@ import {
   StudentProfile,
   TrackedApplication,
   TrackerStatus,
+  UserRole,
   VaultDocumentItem,
 } from './types';
 import {
@@ -75,10 +76,26 @@ import {
 } from './data/opportunities';
 import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from './data/adminWorkflowData';
 import { getSessionWithFallback } from './lib/authService';
+import {
+  adminCreateOpportunityInDb,
+  adminCreateReviewQueueItemInDb,
+  adminCreateSourceInDb,
+  adminDecideReviewQueueItemInDb,
+  adminLoadReviewQueueFromDb,
+  adminLoadSourcesFromDb,
+  adminRecheckOpportunityInDb,
+  adminSyncBaselineSourcesInDb,
+  adminUpdateOpportunityInDb,
+  adminUpdateSourceInDb,
+  AdminOpportunityCreateInput,
+  AdminOpportunityUpdateInput,
+  evaluateReviewItemCompleteness,
+} from './lib/adminService';
 import { loadPublicCatalog } from './lib/dataService';
 import { loadCloudDocuments } from './lib/documentVaultService';
 import { supabase } from './lib/supabaseClient';
 import {
+  fetchSignedInUserRole,
   loadUserSyncedData,
   syncApplication,
   syncClearNotifications,
@@ -144,6 +161,7 @@ export default function App() {
     oppCount: loadOpportunities().length,
   }));
   const [supabaseUserId, setSupabaseUserId] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<UserRole>('student');
   const [userSyncLoaded, setUserSyncLoaded] = useState<boolean>(() => !supabase);
   const [syncBanner, setSyncBanner] = useState<{
     tone: 'success' | 'warning';
@@ -243,8 +261,10 @@ export default function App() {
             loadCloudDocuments(sessionRes.user.id),
           ]);
           if (cancelled) return;
+          let resolvedRole: UserRole = 'student';
           if (syncRes.ok && syncRes.data) {
             const deviceNotes = loadUserDeviceNotes(sessionRes.user.id);
+            resolvedRole = syncRes.data.userRole;
             setProfile(syncRes.data.profile);
             setFollowedOrgIds(syncRes.data.followedOrgIds);
             setSavedIds(syncRes.data.savedIds);
@@ -258,16 +278,31 @@ export default function App() {
             setNotifications(syncRes.data.notifications);
             setNotificationPrefs(syncRes.data.notificationPrefs);
           } else {
+            resolvedRole = await fetchSignedInUserRole(sessionRes.user.id);
             setSyncBanner({
               tone: 'warning',
               message: 'Could not load saved account data. Showing device copy.',
             });
           }
+          setUserRole(resolvedRole);
+
+          if (resolvedRole === 'admin') {
+            const liveSourcesRes = await adminLoadSourcesFromDb();
+            if (!cancelled && liveSourcesRes.ok && liveSourcesRes.data) {
+              setSources(liveSourcesRes.data);
+              const liveQueueRes = await adminLoadReviewQueueFromDb(liveSourcesRes.data);
+              if (!cancelled && liveQueueRes.ok && liveQueueRes.data) {
+                setReviewQueue(liveQueueRes.data);
+              }
+            }
+          }
+
           if (docsRes.ok && docsRes.data) {
             setDocumentVault(docsRes.data);
           }
         } else {
           setSupabaseUserId(null);
+          setUserRole('student');
         }
       }
 
@@ -1094,22 +1129,164 @@ export default function App() {
     ).then((res) => showSyncResult(res.ok));
   };
 
+  const refreshCatalogFromBackend = async () => {
+    const catalog = await loadPublicCatalog();
+    setOpportunities(catalog.opportunities);
+    setOrganisations(catalog.organisations);
+    setDataSource(catalog.dataSource);
+    return catalog;
+  };
+
+  const handleAdminUpdateOpportunity = async (
+    oppId: string,
+    input: AdminOpportunityUpdateInput,
+    localNextOpportunities: Opportunity[]
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (!isSupabaseSignedIn) {
+      setOpportunities(localNextOpportunities);
+      saveOpportunities(localNextOpportunities);
+      return {
+        ok: true,
+        message: 'Demo/local mode — updated in this browser only (not saved to Supabase).',
+      };
+    }
+
+    const target = opportunities.find((o) => o.id === oppId);
+    const res = await adminUpdateOpportunityInDb(target?.dbId, input);
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: res.error || 'Database write rejected.',
+      };
+    }
+
+    await refreshCatalogFromBackend();
+    return {
+      ok: true,
+      message: res.error
+        ? res.error
+        : 'Opportunity updated in Supabase and refreshed from backend.',
+    };
+  };
+
+  const handleAdminCreateOpportunity = async (
+    input: AdminOpportunityCreateInput,
+    localNewOpp: Opportunity
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (!isSupabaseSignedIn) {
+      const next = [localNewOpp, ...opportunities];
+      setOpportunities(next);
+      saveOpportunities(next);
+      return {
+        ok: true,
+        message: 'Demo/local mode — created in this browser only (not saved to Supabase).',
+      };
+    }
+
+    const res = await adminCreateOpportunityInDb(input);
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: res.error || 'Could not create opportunity in Supabase.',
+      };
+    }
+
+    await refreshCatalogFromBackend();
+    return {
+      ok: true,
+      message: 'Opportunity created in Supabase and refreshed from backend.',
+    };
+  };
+
+  const handleAdminRecheckOpportunity = async (
+    oppId: string,
+    summary: string,
+    localNextOpportunities: Opportunity[]
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (!isSupabaseSignedIn) {
+      setOpportunities(localNextOpportunities);
+      saveOpportunities(localNextOpportunities);
+      return {
+        ok: true,
+        message: 'Demo/local mode — recheck recorded in this browser only.',
+      };
+    }
+
+    const target = opportunities.find((o) => o.id === oppId);
+    const res = await adminRecheckOpportunityInDb(target?.dbId, summary);
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: res.error || 'Recheck failed in Supabase.',
+      };
+    }
+
+    await refreshCatalogFromBackend();
+    return {
+      ok: true,
+      message: 'Recheck timestamp and change history saved to Supabase.',
+    };
+  };
+
   const handleSaveOpportunities = (next: Opportunity[]) => {
     setOpportunities(next);
     saveOpportunities(next);
   };
 
-  const handleResetOpportunities = () => {
+  const handleResetOpportunities = async () => {
+    if (isSupabaseSignedIn) {
+      await refreshCatalogFromBackend();
+      return;
+    }
     const defaults = resetOpportunitiesToDefault();
     setOpportunities(defaults);
   };
 
-  const handleRunSourceCheck = (
+  const handleRunSourceCheck = async (
     sourceId: string,
     result: DiscoveryCheckResult,
     checkedAtLabel: string
-  ) => {
+  ): Promise<{ ok: boolean; message: string }> => {
     const target = sources.find((s) => s.id === sourceId);
+
+    if (isSupabaseSignedIn) {
+      if (userRole !== 'admin') {
+        return {
+          ok: false,
+          message:
+            "Permission denied by database security (requires profiles.role = 'admin'). No changes were saved.",
+        };
+      }
+      const nextHealth =
+        result === 'Change found — sent to review' ? 'needs_attention' : 'healthy';
+      const dbRes = await adminUpdateSourceInDb(target?.dbId, {
+        last_checked_at: new Date().toISOString(),
+        health: nextHealth,
+      });
+      if (!dbRes.ok) {
+        return {
+          ok: false,
+          message: dbRes.error || 'Database write rejected for source check.',
+        };
+      }
+      const reloaded = await adminLoadSourcesFromDb();
+      if (reloaded.ok && reloaded.data) {
+        setSources(reloaded.data);
+      }
+      const logEntry: DiscoveryCheckLog = {
+        id: `chk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sourceId,
+        sourceName: target?.name || sourceId,
+        checkedAt: checkedAtLabel,
+        result,
+      };
+      setDiscoveryQueue((prev) => [logEntry, ...prev].slice(0, 50));
+      return {
+        ok: true,
+        message: 'Source check saved to Supabase.',
+      };
+    }
+
     const updatedSources = sources.map((s) =>
       s.id === sourceId
         ? {
@@ -1136,13 +1313,214 @@ export default function App() {
     const nextQueue = [logEntry, ...discoveryQueue].slice(0, 50);
     setDiscoveryQueue(nextQueue);
     saveDiscoveryQueue(nextQueue);
+
+    return {
+      ok: true,
+      message: 'Demo/local mode — check recorded in this browser only.',
+    };
   };
 
-  const handleResetSources = () => {
+  const handleAdminCreateSource = async (input: {
+    name: string;
+    organisation: string;
+    reliability: SourceRegistryItem['reliability'];
+    officialUrl: string;
+    frequency: string;
+  }): Promise<{ ok: boolean; message: string }> => {
+    if (!isSupabaseSignedIn) {
+      return {
+        ok: false,
+        message: 'Sign in as an admin (profiles.role=admin) to create sources in Supabase.',
+      };
+    }
+
+    const res = await adminCreateSourceInDb(input);
+    if (!res.ok) {
+      return { ok: false, message: res.error || 'Could not create source in Supabase.' };
+    }
+    const reloaded = await adminLoadSourcesFromDb();
+    if (reloaded.ok && reloaded.data) {
+      setSources(reloaded.data);
+    }
+    return { ok: true, message: 'Source created in Supabase.' };
+  };
+
+  const handleAdminUpdateSource = async (
+    sourceDbId: string | undefined,
+    patch: {
+      organisation?: string;
+      reliability?: SourceRegistryItem['reliability'];
+      official_url?: string | null;
+      frequency?: string;
+      health?: 'not_checked' | 'healthy' | 'needs_attention' | 'inactive';
+    }
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (!isSupabaseSignedIn) {
+      return {
+        ok: false,
+        message: 'Sign in as an admin (profiles.role=admin) to update sources in Supabase.',
+      };
+    }
+
+    const res = await adminUpdateSourceInDb(sourceDbId, patch);
+    if (!res.ok) {
+      return { ok: false, message: res.error || 'Could not update source in Supabase.' };
+    }
+    const reloaded = await adminLoadSourcesFromDb();
+    if (reloaded.ok && reloaded.data) {
+      setSources(reloaded.data);
+    }
+    return {
+      ok: true,
+      message:
+        patch.health === 'inactive'
+          ? 'Source deactivated in Supabase.'
+          : 'Source updated in Supabase.',
+    };
+  };
+
+  const handleAdminSyncBaselineSources = async (): Promise<{
+    ok: boolean;
+    message: string;
+  }> => {
+    if (!isSupabaseSignedIn) {
+      return {
+        ok: false,
+        message: 'Sign in as an admin (profiles.role=admin) to sync sources to Supabase.',
+      };
+    }
+
+    const res = await adminSyncBaselineSourcesInDb(INITIAL_SOURCE_REGISTRY);
+    if (!res.ok) {
+      return { ok: false, message: res.error || 'Could not sync sources to Supabase.' };
+    }
+    if (res.data) {
+      setSources(res.data);
+    }
+    return {
+      ok: true,
+      message: `Synced ${res.data?.length ?? 0} sources in Supabase.`,
+    };
+  };
+
+  const handleResetSources = async () => {
+    if (isSupabaseSignedIn && userRole === 'admin') {
+      const reloaded = await adminLoadSourcesFromDb();
+      if (reloaded.ok && reloaded.data) {
+        setSources(reloaded.data);
+      }
+      setDiscoveryQueue([]);
+      return;
+    }
     setSources(INITIAL_SOURCE_REGISTRY);
     saveSources(INITIAL_SOURCE_REGISTRY);
     setDiscoveryQueue([]);
     saveDiscoveryQueue([]);
+  };
+
+  const handleDecideReviewItem = async (
+    itemId: string,
+    decision: 'approved' | 'rejected' | 'ready_for_review'
+  ): Promise<{ ok: boolean; message: string }> => {
+    const target = reviewQueue.find((item) => item.id === itemId);
+    if (!target) {
+      return { ok: false, message: 'Queue item not found.' };
+    }
+
+    if (isSupabaseSignedIn) {
+      if (userRole !== 'admin') {
+        // Attempt RLS-protected write or fail cleanly — never fake success for non-admin
+        const res = await adminDecideReviewQueueItemInDb(target, decision, opportunities);
+        return {
+          ok: false,
+          message:
+            res.error ||
+            "Permission denied by database security (profiles.role = 'admin' required). No changes were saved.",
+        };
+      }
+
+      const res = await adminDecideReviewQueueItemInDb(target, decision, opportunities);
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: res.error || 'Could not update review_queue in Supabase.',
+        };
+      }
+
+      const [reloadedQueue] = await Promise.all([
+        adminLoadReviewQueueFromDb(sources),
+        res.data?.outcome === 'created-live' ? refreshCatalogFromBackend() : Promise.resolve(null),
+      ]);
+      if (reloadedQueue.ok && reloadedQueue.data) {
+        setReviewQueue(reloadedQueue.data);
+      }
+
+      return {
+        ok: true,
+        message: res.data?.message || 'Updated review_queue in Supabase.',
+      };
+    }
+
+    // Signed-out / local demo mode
+    const completeness = evaluateReviewItemCompleteness(target);
+    let nextStatus: ReviewItemStatus = 'Ready for review';
+    let reviewNote: string | undefined;
+    let message = 'Demo/local mode — updated locally in this browser.';
+
+    if (decision === 'rejected') {
+      nextStatus = 'Rejected';
+      message = 'Demo/local mode — marked rejected locally in this browser.';
+    } else if (decision === 'approved') {
+      if (completeness.completeVerified) {
+        nextStatus = 'Approved';
+        message =
+          'Demo/local mode — marked Approved locally (all critical fields verified).';
+      } else {
+        nextStatus = 'Approved — manual entry required';
+        reviewNote =
+          'Approved for manual entry — incomplete verified fields, so no live opportunity was auto-created.';
+        message = `Demo/local mode — ${reviewNote}`;
+      }
+    }
+
+    const updated = reviewQueue.map((item) =>
+      item.id === itemId ? { ...item, status: nextStatus, reviewNote } : item
+    );
+    setReviewQueue(updated);
+    saveReviewQueue(updated);
+    return { ok: true, message };
+  };
+
+  const handleAdminCreateReviewItem = async (input: {
+    sourceDbId: string;
+    sourceName: string;
+    type: 'Scholarships' | 'Internships';
+    title: string;
+    organisation: string;
+    deadline: string;
+    eligibility: string;
+    funding: string;
+    officialUrl: string;
+    evidence?: string;
+  }): Promise<{ ok: boolean; message: string }> => {
+    if (!isSupabaseSignedIn) {
+      return {
+        ok: false,
+        message: 'Sign in as an admin (profiles.role=admin) to queue items in Supabase.',
+      };
+    }
+    const res = await adminCreateReviewQueueItemInDb(input);
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: res.error || 'Could not insert into review_queue in Supabase.',
+      };
+    }
+    const reloaded = await adminLoadReviewQueueFromDb(sources);
+    if (reloaded.ok && reloaded.data) {
+      setReviewQueue(reloaded.data);
+    }
+    return { ok: true, message: 'Candidate added to Supabase review_queue.' };
   };
 
   const handleUpdateReviewStatus = (itemId: string, nextStatus: ReviewItemStatus) => {
@@ -1153,7 +1531,14 @@ export default function App() {
     saveReviewQueue(updated);
   };
 
-  const handleResetReviewQueue = () => {
+  const handleResetReviewQueue = async () => {
+    if (isSupabaseSignedIn && userRole === 'admin') {
+      const reloaded = await adminLoadReviewQueueFromDb(sources);
+      if (reloaded.ok && reloaded.data) {
+        setReviewQueue(reloaded.data);
+      }
+      return;
+    }
     setReviewQueue(INITIAL_REVIEW_QUEUE);
     saveReviewQueue(INITIAL_REVIEW_QUEUE);
   };
@@ -1180,9 +1565,11 @@ export default function App() {
           organisations
         ),
         loadCloudDocuments(uid),
-      ]).then(([syncRes, docsRes]) => {
+      ]).then(async ([syncRes, docsRes]) => {
+        let resolvedRole: UserRole = 'student';
         if (syncRes.ok && syncRes.data) {
           const deviceNotes = loadUserDeviceNotes(uid);
+          resolvedRole = syncRes.data.userRole;
           setProfile(syncRes.data.profile);
           setFollowedOrgIds(syncRes.data.followedOrgIds);
           setSavedIds(syncRes.data.savedIds);
@@ -1196,11 +1583,25 @@ export default function App() {
           setNotifications(syncRes.data.notifications);
           setNotificationPrefs(syncRes.data.notificationPrefs);
         } else {
+          resolvedRole = await fetchSignedInUserRole(uid);
           setSyncBanner({
             tone: 'warning',
             message: 'Could not load saved account data. Showing device copy.',
           });
         }
+        setUserRole(resolvedRole);
+
+        if (resolvedRole === 'admin') {
+          const liveSourcesRes = await adminLoadSourcesFromDb();
+          if (liveSourcesRes.ok && liveSourcesRes.data) {
+            setSources(liveSourcesRes.data);
+            const liveQueueRes = await adminLoadReviewQueueFromDb(liveSourcesRes.data);
+            if (liveQueueRes.ok && liveQueueRes.data) {
+              setReviewQueue(liveQueueRes.data);
+            }
+          }
+        }
+
         if (docsRes.ok && docsRes.data) {
           setDocumentVault(docsRes.data);
         }
@@ -1211,6 +1612,7 @@ export default function App() {
 
   const handleLogout = () => {
     setSupabaseUserId(null);
+    setUserRole('student');
     setDemoUser(null);
     saveDemoUser(null);
     setSyncBanner(null);
@@ -1223,6 +1625,8 @@ export default function App() {
     setNotifications(loadNotifications());
     setNotificationPrefs(loadNotificationPrefs());
     setDocumentVault(loadDocumentVault());
+    setSources(loadSources());
+    setReviewQueue(loadReviewQueue());
     setUserSyncLoaded(true);
   };
 
@@ -1532,7 +1936,12 @@ export default function App() {
             opportunities={opportunities}
             reports={reports}
             dataSource={dataSource}
+            isSupabaseSignedIn={isSupabaseSignedIn}
+            userRole={userRole}
             onSaveOpportunities={handleSaveOpportunities}
+            onAdminUpdateOpportunity={handleAdminUpdateOpportunity}
+            onAdminCreateOpportunity={handleAdminCreateOpportunity}
+            onAdminRecheckOpportunity={handleAdminRecheckOpportunity}
             onResetOpportunities={handleResetOpportunities}
             onClearReport={handleClearReport}
             onNavigate={navigate}
@@ -1545,7 +1954,12 @@ export default function App() {
             discoveryQueue={discoveryQueue}
             opportunities={opportunities}
             dataSource={dataSource}
+            isSupabaseSignedIn={isSupabaseSignedIn}
+            userRole={userRole}
             onRunSourceCheck={handleRunSourceCheck}
+            onAdminCreateSource={handleAdminCreateSource}
+            onAdminUpdateSource={handleAdminUpdateSource}
+            onAdminSyncBaselineSources={handleAdminSyncBaselineSources}
             onResetSources={handleResetSources}
             onNavigate={navigate}
           />
@@ -1554,6 +1968,12 @@ export default function App() {
         {currentPage === 'admin_review' && (
           <AdminReviewQueuePage
             reviewQueue={reviewQueue}
+            sources={sources}
+            dataSource={dataSource}
+            isSupabaseSignedIn={isSupabaseSignedIn}
+            userRole={userRole}
+            onDecideReviewItem={handleDecideReviewItem}
+            onAdminCreateReviewItem={handleAdminCreateReviewItem}
             onUpdateReviewStatus={handleUpdateReviewStatus}
             onResetReviewQueue={handleResetReviewQueue}
             onOpenDetail={handleOpenDetail}

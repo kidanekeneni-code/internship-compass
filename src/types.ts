@@ -100,10 +100,11 @@ export interface Opportunity {
 
 export type SourceType = 'Scholarship funder' | 'University' | 'Employer';
 export type SourceReliability = 'A' | 'B' | 'C' | 'D';
-export type SourceHealthStatus = 'Healthy' | 'Needs attention' | 'Not checked yet';
+export type SourceHealthStatus = 'Healthy' | 'Needs attention' | 'Not checked yet' | 'Inactive';
 
 export interface SourceRegistryItem {
   id: string;
+  dbId?: string;
   name: string;
   organisation: string;
   type: SourceType;
@@ -115,6 +116,7 @@ export interface SourceRegistryItem {
   lastChecked: string;
   lastChange: string;
   healthStatus: SourceHealthStatus;
+  isActive?: boolean;
   relatedOpportunityIds: string[];
 }
 
@@ -131,6 +133,9 @@ export interface DiscoveryCheckLog {
 export type ExtractionConfidence = 'High' | 'Medium' | 'Low';
 export type ReviewItemStatus =
   | 'Ready for review'
+  | 'Approved — manual entry required'
+  | 'Approved'
+  | 'Rejected'
   | 'Published'
   | 'In admin review'
   | 'Verification pending';
@@ -154,11 +159,15 @@ export interface ExtractionField {
 
 export interface ReviewQueueItem {
   id: string;
+  dbId?: string;
+  sourceDbId?: string;
+  dbStatus?: 'ready_for_review' | 'approved' | 'rejected';
   opportunityId: string;
   title: string;
   sourceName: string;
   discoveredDate: string;
   status: ReviewItemStatus;
+  reviewNote?: string;
   fields: ExtractionField[];
 }
 
@@ -304,6 +313,8 @@ export interface DemoUser {
   university: string;
   signedInAt: string;
 }
+
+export type UserRole = 'student' | 'admin';
 
 export interface DataSourceInfo {
   source: 'supabase' | 'local';

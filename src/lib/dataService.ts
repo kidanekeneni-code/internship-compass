@@ -1,5 +1,6 @@
 import {
   AdminStatus,
+  ChangeHistoryEntry,
   DataSourceInfo,
   Opportunity,
   OrganisationSector,
@@ -103,9 +104,17 @@ export function mapDbOrganisations(rows: DbOrganisationRow[]): OrganisationToFol
   });
 }
 
+export interface DbChangeHistoryRow {
+  id: string;
+  opportunity_id: string;
+  change: string;
+  created_at: string;
+}
+
 export function mapDbOpportunities(
   rows: DbOpportunityRow[],
-  organisations: OrganisationToFollow[]
+  organisations: OrganisationToFollow[],
+  changeHistoryRows: DbChangeHistoryRow[] = []
 ): Opportunity[] {
   const localByTitle = new Map<string, Opportunity>();
   for (const opp of INITIAL_OPPORTUNITIES) {
@@ -117,6 +126,24 @@ export function mapDbOpportunities(
     if (org.dbId) {
       orgNameByDbId.set(org.dbId, org.name);
     }
+  }
+
+  const dbHistoryByOppId = new Map<string, ChangeHistoryEntry[]>();
+  for (const ch of changeHistoryRows) {
+    const formattedDate = ch.created_at
+      ? new Date(ch.created_at).toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      : 'Recent';
+    const list = dbHistoryByOppId.get(ch.opportunity_id) || [];
+    list.push({
+      id: `ch-db-${ch.id}`,
+      date: formattedDate,
+      summary: ch.change,
+    });
+    dbHistoryByOppId.set(ch.opportunity_id, list);
   }
 
   return rows.map((row) => {
@@ -139,7 +166,9 @@ export function mapDbOpportunities(
         ? local.deadlineDisplay
         : formatDeadlineEnGb(deadlineIso)
       : row.status === 'open'
-        ? local?.deadlineDisplay || 'Deadline not listed — check official page'
+        ? local && !local.deadlineIso
+          ? local.deadlineDisplay
+          : 'Deadline not listed — check official page'
         : local && !local.deadlineIso
           ? local.deadlineDisplay
           : 'Check official site';
@@ -225,7 +254,13 @@ export function mapDbOpportunities(
       applicationSteps:
         local?.applicationSteps || ['Visit the official website to review instructions and apply.'],
       verificationChecklist: local?.verificationChecklist,
-      changeHistory: local?.changeHistory,
+      changeHistory: (() => {
+        const dbEntries = dbHistoryByOppId.get(row.id) || [];
+        const localEntries = local?.changeHistory || [];
+        if (dbEntries.length === 0) return local?.changeHistory;
+        const seenSummaries = new Set(dbEntries.map((e) => e.summary));
+        return [...dbEntries, ...localEntries.filter((e) => !seenSummaries.has(e.summary))];
+      })(),
     };
   });
 }
@@ -253,7 +288,7 @@ export async function loadPublicCatalog(): Promise<PublicCatalogResult> {
   }
 
   try {
-    const [orgsRes, oppsRes] = await Promise.all([
+    const [orgsRes, oppsRes, historyRes] = await Promise.all([
       supabase
         .from('organisations')
         .select('id, name, sector, location, official_url, created_at')
@@ -265,6 +300,11 @@ export async function loadPublicCatalog(): Promise<PublicCatalogResult> {
           'id, title, organisation_id, type, status, deadline, funding, eligibility, official_url, source_url, published_at, discovered_at, last_verified_at, created_at'
         )
         .order('discovered_at', { ascending: false }),
+      supabase
+        .from('change_history')
+        .select('id, opportunity_id, change, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100),
     ]);
 
     if (orgsRes.error || oppsRes.error) {
@@ -282,7 +322,14 @@ export async function loadPublicCatalog(): Promise<PublicCatalogResult> {
     }
 
     const mappedOrgs = mapDbOrganisations((orgsRes.data || []) as DbOrganisationRow[]);
-    const mappedOpps = mapDbOpportunities((oppsRes.data || []) as DbOpportunityRow[], mappedOrgs);
+    const dbHistoryRows = historyRes.error
+      ? []
+      : ((historyRes.data || []) as DbChangeHistoryRow[]);
+    const mappedOpps = mapDbOpportunities(
+      (oppsRes.data || []) as DbOpportunityRow[],
+      mappedOrgs,
+      dbHistoryRows
+    );
 
     return {
       opportunities: mappedOpps,

@@ -67,8 +67,16 @@
 ## Next backend phases
 
 1. Real database sync is done (see Data wiring below).
-2. **Admin publishing & role promotion** — Grant `'admin'` role via SQL (`update public.profiles set role = 'admin' where email = 'you@example.com';`) and sync Admin changes directly to `opportunities` and `change_history`.
-3. **Scheduled discovery worker & email reminders** — Run a server-side scheduled Edge Function / cron job using `sources` monitoring frequencies (`low — daily` for organisations, higher frequency for scholarship portals) and send opt-in deadline emails.
+2. **Admin writes & role promotion (done — Part 5)** — When signed in as an account whose `public.profiles.role = 'admin'`, the Admin workspace (`Opportunities`, `Sources`, and `Review Queue`) writes directly to Supabase (`opportunities`, `change_history`, `sources`, `review_queue`) under RLS `public.is_admin()`. Every admin mutation checks both errors and affected rows and refreshes from Supabase after opportunity edits.
+3. **Promoting an admin manually (project owner only)** — New sign-ups always default to `role = 'student'` and cannot self-promote under RLS (`profiles_insert_own` / `profiles_update_own_or_admin`). To grant admin access to your own account, run this in the Supabase Dashboard **SQL Editor**:
+   ```sql
+   update public.profiles
+   set role = 'admin'
+   where email = 'your-admin-email@example.com';
+   ```
+   Then sign out and sign back in (or reload) in the app so the session picks up `profiles.role = 'admin'`.
+4. **Automated email dispatch (ready, inactive)** — `supabase/functions/send-alerts/index.ts` is prepared for scheduled email reminders and safely no-ops until `RESEND_API_KEY` and `ALERT_FROM_EMAIL` are set.
+5. **Read-only discovery worker (ready)** — `.github/workflows/discovery.yml` runs `scripts/discovery.mjs` to check official public URLs and upload `discovery-report.json` / `discovery-report.md` artifacts without auto-publishing.
 
 
 ## Data wiring (connected)
@@ -77,4 +85,8 @@
 - Syncs for signed-in users: profile/preferences (including followed organisation names) to profiles, saved opportunities to saved_opportunities, tracker status/reminder days/history to applications, document checklist ticks to document_checklists, saved searches to saved_searches, and notifications plus read state to notifications. Row Level Security own-row policies apply; opportunity references use the database UUIDs. On sign-in the user's rows are loaded and shown. Synced is only shown when a write actually succeeds; if a write fails the local copy is kept with a Saved on this device. Could not sync yet. message.
 - Stays local: signed-out/demo use keeps working in localStorage (saves, follows, tracker, checklists, saved searches, notifications, preferences) and browsing needs no account. Signed-out data is not auto-uploaded on sign-in and is not deleted on sign-in/sign-out. If Supabase is unreachable or keys are missing, the app falls back to local demo data, Admin shows Demo mode and Data source: local demo data.
 - **Document Vault file uploads (connected):** Signed-in users can upload files (PDF, PNG, JPEG, WEBP, DOC, DOCX, TXT up to 10 MB) to the **private** `document-vault` Storage bucket under `<userId>/<timestamp>-<filename>`, tracked in `public.documents` with own-user RLS. Files are never public and are opened or downloaded only via short-lived 60-second signed URLs (`createSignedUrl`). Signed-out users stay in an honest local-only checklist mode (`localStorage`) with no server uploads.
-- Still left: email alerts and the discovery worker. Never put the service_role key in the frontend or in Git; the anon key is safe only because Row Level Security is on.
+- **Admin writes (connected for `profiles.role = 'admin'`):**
+  - **Opportunities:** Admins can edit deadline and status (with calendar date validation and explicit inline confirmation before clearing a deadline to `NULL`), recheck listings, and create verified opportunities (`public.opportunities` + `public.change_history`), then refresh from Supabase so the UI reflects persisted database state.
+  - **Review Queue (`public.review_queue`):** Admins can approve or reject queued candidates. Approving an incomplete/unverified row sets `status = 'approved'` as **approved-for-manual-entry** and does **not** auto-create a live opportunity unless all 7 critical verified fields are present.
+  - **Sources Registry (`public.sources`):** Admins can create, update, deactivate (`health = 'inactive'`), and record checks on official sources.
+  - Signed-out users and signed-in `'student'` accounts see an honest **Demo/local mode** notice; any Supabase admin write attempted by a non-admin is rejected by RLS (`0` rows / permission denied) and surfaced as a failure. Never put the `service_role` key in the frontend or in Git; the `anon` key is safe only because Row Level Security is enabled on every table.

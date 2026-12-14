@@ -12,6 +12,7 @@ import {
   TrackedApplication,
   TrackerHistoryEntry,
   TrackerStatus,
+  UserRole,
 } from '../types';
 import { DEFAULT_FILTERS } from '../utils/filtering';
 import { DEFAULT_NOTIFICATION_PREFERENCES, DEFAULT_PROFILE } from '../utils/storage';
@@ -27,6 +28,7 @@ export interface SyncResult<T = void> {
 }
 
 export interface UserSyncedSnapshot {
+  userRole: UserRole;
   profile: StudentProfile;
   followedOrgIds: string[];
   savedIds: string[];
@@ -34,6 +36,21 @@ export interface UserSyncedSnapshot {
   savedSearches: SavedSearch[];
   notifications: LocalNotification[];
   notificationPrefs: NotificationPreferences;
+}
+
+export async function fetchSignedInUserRole(userId: string): Promise<UserRole> {
+  if (!supabase || !userId) return 'student';
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data) return 'student';
+    return data.role === 'admin' ? 'admin' : 'student';
+  } catch {
+    return 'student';
+  }
 }
 
 function leadTimeToReminderDays(leadTime?: ReminderLeadTime): 1 | 3 | 7 | null {
@@ -428,10 +445,12 @@ export async function loadUserSyncedData(
     });
 
     const notificationPrefs = parseNotificationPreferences(rawPrefs.notificationPreferences);
+    const userRole: UserRole = profRow?.role === 'admin' ? 'admin' : 'student';
 
     return {
       ok: true,
       data: {
+        userRole,
         profile,
         followedOrgIds,
         savedIds,
