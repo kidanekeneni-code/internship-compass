@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, CheckCircle2, MailWarning } from 'lucide-react';
 import {
   NotificationFrequency,
   NotificationPreferences,
@@ -9,6 +9,7 @@ import {
 
 interface NotificationPreferencesPageProps {
   preferences: NotificationPreferences;
+  isCloudMode?: boolean;
   onSavePreferences: (next: NotificationPreferences) => void;
   onNavigate: (page: PageRoute) => void;
 }
@@ -26,11 +27,16 @@ const FREQUENCIES: NotificationFrequency[] = ['Immediately', 'Daily', 'Weekly'];
 
 export function NotificationPreferencesPage({
   preferences,
+  isCloudMode = false,
   onSavePreferences,
   onNavigate,
 }: NotificationPreferencesPageProps) {
   const [draft, setDraft] = useState<NotificationPreferences>(preferences);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    setDraft(preferences);
+  }, [preferences]);
 
   const toggleCategory = (cat: OpportunityCategory) => {
     setSavedNotice(false);
@@ -63,13 +69,42 @@ export function NotificationPreferencesPage({
       </button>
 
       <div>
-        <h1 className="font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27]">
+        <p className="text-[13px] font-heading font-semibold text-[#214C3A]">
+          {isCloudMode
+            ? 'Preferences synced to your account'
+            : 'Local preferences (signed out)'}
+        </p>
+        <h1 className="mt-1 font-heading text-[28px] sm:text-[34px] font-extrabold text-[#252B27]">
           Notification preferences
         </h1>
         <p className="mt-1.5 text-[15px] text-[#737B74]">
-          Choose which categories and local deadline alerts appear in your Notifications feed.
-          Saved locally in this browser — no email or SMS is sent in this build.
+          Choose which alert types and categories trigger in-app notifications.{' '}
+          {isCloudMode
+            ? 'Saved to your account profile so paused or opted-out alerts stay off.'
+            : 'Saved locally in this browser while signed out.'}
         </p>
+      </div>
+
+      {/* Honest Email Readiness Banner */}
+      <div className="bg-white border border-[#E6E5DD] rounded-[14px] p-4 sm:p-5 flex items-start gap-3">
+        <MailWarning className="w-5 h-5 text-[#D47A58] shrink-0 mt-0.5" />
+        <div className="min-w-0 space-y-1">
+          <p className="font-heading text-[14px] font-bold text-[#252B27]">
+            Email sending is not active yet
+          </p>
+          <p className="text-[13px] text-[#737B74] leading-relaxed">
+            In-app alerts work now. External emails require two missing settings before they can
+            be sent: a provider API key (e.g.{' '}
+            <code className="text-[12px] font-mono bg-[#F7F5EF] px-1.5 py-0.5 rounded">
+              RESEND_API_KEY
+            </code>
+            ) and a verified sender domain / from address (
+            <code className="text-[12px] font-mono bg-[#F7F5EF] px-1.5 py-0.5 rounded">
+              ALERT_FROM_EMAIL
+            </code>
+            ). You can still save your opt-in choice below in advance.
+          </p>
+        </div>
       </div>
 
       <form
@@ -83,7 +118,8 @@ export function NotificationPreferencesPage({
               Pause all notifications
             </h2>
             <p className="mt-1 text-[13px] text-[#737B74]">
-              Temporarily stop creating new local saved-search or deadline notifications.
+              Stop generating any new deadline reminders, saved-search matches, or future email
+              alerts.
             </p>
           </div>
           <button
@@ -161,32 +197,96 @@ export function NotificationPreferencesPage({
           </div>
         </div>
 
-        {/* Deadline reminders toggle */}
-        <div className="pt-4 border-t border-[#E6E5DD] flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-heading text-[17px] font-bold text-[#252B27]">
-              Tracker deadline reminders
-            </h2>
-            <p className="mt-1 text-[13px] text-[#737B74]">
-              Generate local notifications when a tracked listing with a confirmed deadline enters
-              your chosen 7-day, 3-day, or 1-day window.
-            </p>
+        {/* Per-type opt-ins */}
+        <div className="pt-4 border-t border-[#E6E5DD] space-y-4">
+          <h2 className="font-heading text-[17px] font-bold text-[#252B27]">Alert types</h2>
+
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="font-heading text-[15px] font-bold text-[#252B27]">
+                Deadline reminders (7, 3, and 1 days before)
+              </h3>
+              <p className="mt-0.5 text-[13px] text-[#737B74]">
+                Generate alerts when a saved or tracked listing with a confirmed deadline enters a
+                7-day, 3-day, or 1-day window.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 min-h-[44px] cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={draft.deadlineRemindersEnabled}
+                onChange={(e) => {
+                  setSavedNotice(false);
+                  setDraft((prev) => ({
+                    ...prev,
+                    deadlineRemindersEnabled: e.target.checked,
+                  }));
+                }}
+                className="w-5 h-5 accent-[#214C3A]"
+              />
+              <span className="text-[14px] font-medium text-[#252B27]">Enabled</span>
+            </label>
           </div>
-          <label className="inline-flex items-center gap-2 min-h-[44px] cursor-pointer shrink-0">
-            <input
-              type="checkbox"
-              checked={draft.deadlineRemindersEnabled}
-              onChange={(e) => {
-                setSavedNotice(false);
-                setDraft((prev) => ({
-                  ...prev,
-                  deadlineRemindersEnabled: e.target.checked,
-                }));
-              }}
-              className="w-5 h-5 accent-[#214C3A]"
-            />
-            <span className="text-[14px] font-medium text-[#252B27]">Enabled</span>
-          </label>
+
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="font-heading text-[15px] font-bold text-[#252B27]">
+                Saved-search &amp; new-listing alerts
+              </h3>
+              <p className="mt-0.5 text-[13px] text-[#737B74]">
+                Generate alerts when a verified opportunity matches one of your saved searches.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 min-h-[44px] cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={draft.savedSearchAlertsEnabled}
+                onChange={(e) => {
+                  setSavedNotice(false);
+                  setDraft((prev) => ({
+                    ...prev,
+                    savedSearchAlertsEnabled: e.target.checked,
+                  }));
+                }}
+                className="w-5 h-5 accent-[#214C3A]"
+              />
+              <span className="text-[14px] font-medium text-[#252B27]">Enabled</span>
+            </label>
+          </div>
+
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="font-heading text-[15px] font-bold text-[#252B27]">
+                Email alerts (inactive until provider is configured)
+              </h3>
+              <p className="mt-0.5 text-[13px] text-[#737B74]">
+                Opt in for future email delivery once{' '}
+                <code className="text-[12px] font-mono bg-[#F7F5EF] px-1 rounded">
+                  RESEND_API_KEY
+                </code>{' '}
+                and{' '}
+                <code className="text-[12px] font-mono bg-[#F7F5EF] px-1 rounded">
+                  ALERT_FROM_EMAIL
+                </code>{' '}
+                are set. Currently inactive — no emails are sent.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 min-h-[44px] cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={draft.emailAlertsOptIn}
+                onChange={(e) => {
+                  setSavedNotice(false);
+                  setDraft((prev) => ({
+                    ...prev,
+                    emailAlertsOptIn: e.target.checked,
+                  }));
+                }}
+                className="w-5 h-5 accent-[#214C3A]"
+              />
+              <span className="text-[14px] font-medium text-[#252B27]">Opt in</span>
+            </label>
+          </div>
         </div>
 
         <div className="pt-4 border-t border-[#E6E5DD] flex flex-wrap items-center justify-between gap-3">
@@ -200,7 +300,7 @@ export function NotificationPreferencesPage({
           {savedNotice && (
             <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#287A52]">
               <CheckCircle2 className="w-4 h-4" />
-              <span>Preferences saved locally</span>
+              <span>{isCloudMode ? 'Preferences saved to account' : 'Preferences saved locally'}</span>
             </span>
           )}
         </div>

@@ -32,6 +32,7 @@ import {
   loadCompareIds,
   loadDemoUser,
   loadDiscoveryQueue,
+  loadDismissedAlertKeys,
   loadDocumentVault,
   loadFollowedOrgs,
   loadNotificationPrefs,
@@ -51,6 +52,7 @@ import {
   saveCompareIds,
   saveDemoUser,
   saveDiscoveryQueue,
+  saveDismissedAlertKeys,
   saveDocumentVault,
   saveFollowedOrgs,
   saveNotificationPrefs,
@@ -86,10 +88,12 @@ import {
   syncDocumentChecklist,
   syncMarkAllNotificationsRead,
   syncMarkNotificationRead,
+  syncNotificationPreferences,
   syncProfileAndFollowedOrgs,
   syncRemoveApplication,
   syncSavedOpportunity,
 } from './lib/userSyncService';
+import { buildNotificationDedupeKey, generatePendingAlerts } from './utils/alertEngine';
 import { DEFAULT_FILTERS, filterAndSortOpportunities } from './utils/filtering';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -252,6 +256,7 @@ export default function App() {
             );
             setSavedSearches(syncRes.data.savedSearches);
             setNotifications(syncRes.data.notifications);
+            setNotificationPrefs(syncRes.data.notificationPrefs);
           } else {
             setSyncBanner({
               tone: 'warning',
@@ -277,41 +282,25 @@ export default function App() {
     };
   }, []);
 
-  // Evaluate real local deadline reminders when tracker or preferences update
+  // Evaluate real deadline reminders (7/3/1 days) and saved-search matches with deduplication
   useEffect(() => {
     if (!userSyncLoaded) return;
-    if (notificationPrefs.pauseAll || !notificationPrefs.deadlineRemindersEnabled) return;
+    if (notificationPrefs.pauseAll) return;
 
-    const candidates: LocalNotification[] = [];
-    for (const entry of tracker) {
-      const lead = entry.reminderLeadTime || 'none';
-      const threshold = leadTimeToDays(lead);
-      if (threshold === null) continue;
-      const opp = opportunities.find((o) => o.id === entry.opportunityId);
-      if (!opp || !opp.deadlineIso) continue;
-      const dl = computeDeadlineInfo(opp);
-      if (dl.isClosed || dl.isUnconfirmed || dl.daysLeft === null) continue;
-      if (dl.daysLeft <= threshold) {
-        const dedupId = `notif-dl-${opp.id}-${lead}`;
-        candidates.push({
-          id: dedupId,
-          title: `Deadline reminder: ${opp.title}`,
-          message: `${dl.badgeText} (${opp.deadlineDisplay}) — within your ${threshold}-day reminder window.`,
-          createdAt: getCurrentDateLabel(),
-          read: false,
-          type: 'deadline_reminder',
-          opportunityId: opp.id,
-        });
-      }
-    }
+    const scope = isSupabaseSignedIn && supabaseUserId ? supabaseUserId : 'local';
+    const dismissedKeys = new Set(loadDismissedAlertKeys(scope));
 
-    if (candidates.length === 0) return;
-
-    const existingIds = new Set(notifications.map((n) => n.id));
-    const existingKeys = new Set(notifications.map((n) => `${n.title}::${n.message}`));
-    const fresh = candidates.filter(
-      (c) => !existingIds.has(c.id) && !existingKeys.has(`${c.title}::${c.message}`)
-    );
+    const fresh = generatePendingAlerts({
+      opportunities,
+      savedIds,
+      tracker,
+      savedSearches,
+      profile,
+      activity,
+      preferences: notificationPrefs,
+      existingNotifications: notifications,
+      dismissedDedupeKeys: dismissedKeys,
+    });
     if (fresh.length === 0) return;
 
     if (isSupabaseSignedIn && supabaseUserId) {
@@ -335,9 +324,9 @@ export default function App() {
         if (cancelled) return;
         setNotifications((prev) => {
           const ids = new Set(prev.map((n) => n.id));
-          const keys = new Set(prev.map((n) => `${n.title}::${n.message}`));
+          const keys = new Set(prev.map((n) => buildNotificationDedupeKey(n)));
           const unique = created.filter(
-            (c) => !ids.has(c.id) && !keys.has(`${c.title}::${c.message}`)
+            (c) => !ids.has(c.id) && !keys.has(buildNotificationDedupeKey(c))
           );
           if (unique.length === 0) return prev;
           return [...unique, ...prev];
@@ -358,11 +347,14 @@ export default function App() {
     userSyncLoaded,
     isSupabaseSignedIn,
     supabaseUserId,
+    savedIds,
     tracker,
+    savedSearches,
+    profile,
+    activity,
     opportunities,
     notifications,
-    notificationPrefs.pauseAll,
-    notificationPrefs.deadlineRemindersEnabled,
+    notificationPrefs,
   ]);
 
   const recordOpportunityActivity = (id: string, type: 'view' | 'save') => {
@@ -834,7 +826,7 @@ export default function App() {
     setSavedSearches(nextSearches);
 
     let newNotif: LocalNotification | null = null;
-    if (!notificationPrefs.pauseAll) {
+    if (!notificationPrefs.pauseAll && notificationPrefs.savedSearchAlertsEnabled) {
       const matchCount = filterAndSortOpportunities(
         opportunities,
         searchFilters,
@@ -843,6 +835,7 @@ export default function App() {
       ).length;
       newNotif = {
         id: `notif-srch-${newSearch.id}`,
+        dedupeKey: `srch-created:${newSearch.id}`,
         title: `Saved search created: ${cleanName}`,
         message: `${
           matchCount === 1 ? '1 verified listing matches' : `${matchCount} verified listings match`
@@ -877,7 +870,10 @@ export default function App() {
 
       let notifOk = true;
       if (newNotif) {
-        const notifRes = await syncCreateNotificationIdempotent(supabaseUserId, newNotif);
+        const notifWithDbSearch = searchRes.ok && searchRes.data?.dbId
+          ? { ...newNotif, dbSavedSearchId: searchRes.data.dbId }
+          : newNotif;
+        const notifRes = await syncCreateNotificationIdempotent(supabaseUserId, notifWithDbSearch);
         notifOk = notifRes.ok;
         if (notifRes.ok && notifRes.data) {
           setNotifications((prev) =>
@@ -949,6 +945,10 @@ export default function App() {
   };
 
   const handleClearNotifications = () => {
+    const scope = isSupabaseSignedIn && supabaseUserId ? supabaseUserId : 'local';
+    const currentKeys = notifications.map((n) => buildNotificationDedupeKey(n));
+    const prevDismissed = loadDismissedAlertKeys(scope);
+    saveDismissedAlertKeys(Array.from(new Set([...prevDismissed, ...currentKeys])), scope);
     setNotifications([]);
 
     if (!isSupabaseSignedIn) {
@@ -960,9 +960,95 @@ export default function App() {
     syncClearNotifications(supabaseUserId).then((res) => showSyncResult(res.ok));
   };
 
+  const handleRefreshAlerts = async (): Promise<{ createdCount: number; message: string }> => {
+    if (notificationPrefs.pauseAll) {
+      return {
+        createdCount: 0,
+        message: 'Notifications are paused in your preferences — no alerts generated.',
+      };
+    }
+
+    const fresh = generatePendingAlerts({
+      opportunities,
+      savedIds,
+      tracker,
+      savedSearches,
+      profile,
+      activity,
+      preferences: notificationPrefs,
+      existingNotifications: notifications,
+    });
+
+    if (fresh.length === 0) {
+      return {
+        createdCount: 0,
+        message: 'All matching deadlines and saved searches are already up to date (no repeats).',
+      };
+    }
+
+    const scope = isSupabaseSignedIn && supabaseUserId ? supabaseUserId : 'local';
+    const dismissed = new Set(loadDismissedAlertKeys(scope));
+    for (const item of fresh) {
+      dismissed.delete(buildNotificationDedupeKey(item));
+    }
+    saveDismissedAlertKeys(Array.from(dismissed), scope);
+
+    if (isSupabaseSignedIn && supabaseUserId) {
+      const created: LocalNotification[] = [];
+      let insertedCount = 0;
+      let anyFailed = false;
+      for (const item of fresh) {
+        const res = await syncCreateNotificationIdempotent(supabaseUserId, item);
+        if (res.ok && res.data) {
+          if (res.data.inserted) insertedCount += 1;
+          created.push({
+            ...item,
+            dbId: res.data.dbId,
+            read: res.data.read,
+          });
+        } else {
+          anyFailed = true;
+          created.push(item);
+        }
+      }
+      setNotifications((prev) => {
+        const ids = new Set(prev.map((n) => n.id));
+        const keys = new Set(prev.map((n) => buildNotificationDedupeKey(n)));
+        const unique = created.filter(
+          (c) => !ids.has(c.id) && !keys.has(buildNotificationDedupeKey(c))
+        );
+        return unique.length > 0 ? [...unique, ...prev] : prev;
+      });
+      if (anyFailed) showSyncResult(false);
+      return {
+        createdCount: insertedCount,
+        message:
+          insertedCount > 0
+            ? `Checked live listings: ${insertedCount} new ${insertedCount === 1 ? 'alert' : 'alerts'} saved.`
+            : 'All matching alerts already exist in your account (no repeats created).',
+      };
+    }
+
+    const next = [...fresh, ...notifications];
+    setNotifications(next);
+    saveNotifications(next);
+    return {
+      createdCount: fresh.length,
+      message: `Checked live listings locally: ${fresh.length} new ${fresh.length === 1 ? 'alert' : 'alerts'} created.`,
+    };
+  };
+
   const handleSaveNotificationPrefs = (next: NotificationPreferences) => {
     setNotificationPrefs(next);
-    saveNotificationPrefs(next);
+
+    if (!isSupabaseSignedIn || !supabaseUserId || !demoUser) {
+      saveNotificationPrefs(next);
+      return;
+    }
+
+    syncNotificationPreferences({ id: supabaseUserId, email: demoUser.email }, next).then((res) =>
+      showSyncResult(res.ok)
+    );
   };
 
   const handleSaveDocuments = (next: VaultDocumentItem[]) => {
@@ -1108,6 +1194,7 @@ export default function App() {
           );
           setSavedSearches(syncRes.data.savedSearches);
           setNotifications(syncRes.data.notifications);
+          setNotificationPrefs(syncRes.data.notificationPrefs);
         } else {
           setSyncBanner({
             tone: 'warning',
@@ -1134,6 +1221,7 @@ export default function App() {
     setProfile(loadProfile());
     setSavedSearches(loadSavedSearches());
     setNotifications(loadNotifications());
+    setNotificationPrefs(loadNotificationPrefs());
     setDocumentVault(loadDocumentVault());
     setUserSyncLoaded(true);
   };
@@ -1378,9 +1466,12 @@ export default function App() {
           <NotificationsPage
             notifications={notifications}
             notificationsPaused={notificationPrefs.pauseAll}
+            isCloudMode={isSupabaseSignedIn}
+            isBackendConfigured={Boolean(supabase)}
             onMarkRead={handleMarkNotificationRead}
             onMarkAllRead={handleMarkAllNotificationsRead}
             onClearNotifications={handleClearNotifications}
+            onRefreshAlerts={handleRefreshAlerts}
             onOpenOpportunity={handleOpenDetail}
             onNavigate={navigate}
           />
@@ -1401,6 +1492,7 @@ export default function App() {
         {currentPage === 'notification_preferences' && (
           <NotificationPreferencesPage
             preferences={notificationPrefs}
+            isCloudMode={isSupabaseSignedIn}
             onSavePreferences={handleSaveNotificationPrefs}
             onNavigate={navigate}
           />

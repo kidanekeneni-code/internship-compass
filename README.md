@@ -52,7 +52,9 @@ npm run dev
 
 - Supabase project connected (free plan). Organisations and opportunities are read from Supabase; signed-in user data syncs to Supabase. Signed-out/demo fallback stays local in `localStorage`.
 - **Setup guide:** [docs/BACKEND.md](docs/BACKEND.md)
+- **Email alert readiness guide:** [docs/EMAIL_ALERTS.md](docs/EMAIL_ALERTS.md)
 - **Database schema & RLS policies:** [supabase/schema.sql](supabase/schema.sql)
+- **Notifications deduplication & alert columns:** [supabase/notifications_alerts.sql](supabase/notifications_alerts.sql)
 - **Private Document Vault storage & `documents` RLS:** [supabase/storage.sql](supabase/storage.sql)
 - **Seed data (33 organisations + 9 opportunities: 3 open internships + 6 scholarships):** [supabase/seed.sql](supabase/seed.sql)
 - Sign-in/sign-up uses Supabase Auth when keys are set in `.env.local` (see `.env.example` placeholders); Admin and Auth show "Backend connected".
@@ -73,4 +75,5 @@ NOT deployed. There is no live site yet. The app lives in Google AI Studio: http
 - Syncs for signed-in users: profile/preferences (including followed organisation names), saved opportunities, tracker status/reminders/history, document checklists, saved searches and notifications are written to Supabase under Row Level Security own-row policies, and loaded again on sign-in. Synced is only shown when a write actually succeeds; if a write fails the local copy is kept with a Saved on this device. Could not sync yet. message.
 - Stays local: signed-out/demo use keeps working in localStorage (saves, follows, tracker, checklists, saved searches, notifications, preferences). Signed-out data is not auto-uploaded on sign-in and is not deleted on sign-in/sign-out. If Supabase is unreachable or keys are missing, the app falls back to local demo data and Admin shows Demo mode with Data source: local demo data.
 - **Document Vault private uploads:** Signed-in users can upload files (PDF, PNG, JPEG, WEBP, DOC, DOCX, TXT up to 10 MB) to the **private** `document-vault` Supabase Storage bucket (never public; protected by own-user `auth.uid()` folder policies and `public.documents` RLS, accessed only via short-lived 60-second signed links). Signed-out mode stays local-only in `localStorage`. Run `supabase/storage.sql` in the Supabase SQL Editor after `supabase/schema.sql`.
-- Still left: email alerts and the scheduled discovery worker.
+- **Alert generation & email readiness:** In-app deadline reminders (7, 3, and 1 days before real deadlines on saved/tracked listings) and saved-search matches are generated with `dedupe_key` deduplication (see `supabase/notifications_alerts.sql`), respecting pause and per-type preferences (or local-only in `localStorage` when signed out). `supabase/functions/send-alerts/index.ts` is prepared for future email dispatch and safely no-ops returning `'email provider not configured'` until `RESEND_API_KEY` and a verified `ALERT_FROM_EMAIL` are set (see [docs/EMAIL_ALERTS.md](docs/EMAIL_ALERTS.md)).
+- Still left: connecting an email provider key + verified sender domain (when ready) and the scheduled discovery worker.

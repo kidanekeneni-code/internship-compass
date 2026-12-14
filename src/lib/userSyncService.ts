@@ -1,7 +1,10 @@
 import {
   ExploreFilters,
   LocalNotification,
+  NotificationFrequency,
+  NotificationPreferences,
   Opportunity,
+  OpportunityCategory,
   OrganisationToFollow,
   ReminderLeadTime,
   SavedSearch,
@@ -11,7 +14,7 @@ import {
   TrackerStatus,
 } from '../types';
 import { DEFAULT_FILTERS } from '../utils/filtering';
-import { DEFAULT_PROFILE } from '../utils/storage';
+import { DEFAULT_NOTIFICATION_PREFERENCES, DEFAULT_PROFILE } from '../utils/storage';
 import { formatSavedSearchSummary } from '../pages/SavedSearchesPage';
 import { getCurrentDateLabel } from '../data/opportunities';
 import { normalizeMatchKey } from './dataService';
@@ -30,6 +33,7 @@ export interface UserSyncedSnapshot {
   tracker: TrackedApplication[];
   savedSearches: SavedSearch[];
   notifications: LocalNotification[];
+  notificationPrefs: NotificationPreferences;
 }
 
 function leadTimeToReminderDays(leadTime?: ReminderLeadTime): 1 | 3 | 7 | null {
@@ -112,6 +116,62 @@ function buildPreferencesPayload(
   };
 }
 
+function parseNotificationPreferences(raw: unknown): NotificationPreferences {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return DEFAULT_NOTIFICATION_PREFERENCES;
+  }
+  const obj = raw as Record<string, unknown>;
+  const validCategories: OpportunityCategory[] = [
+    'Internships',
+    'Scholarships',
+    'Jobs',
+    'Research',
+    'Training',
+    'Competitions',
+  ];
+  const categories = Array.isArray(obj.categories)
+    ? obj.categories.filter((c): c is OpportunityCategory =>
+        typeof c === 'string' && (validCategories as string[]).includes(c)
+      )
+    : DEFAULT_NOTIFICATION_PREFERENCES.categories;
+
+  const validFrequencies: NotificationFrequency[] = ['Immediately', 'Daily', 'Weekly'];
+  const frequency =
+    typeof obj.frequency === 'string' && (validFrequencies as string[]).includes(obj.frequency)
+      ? (obj.frequency as NotificationFrequency)
+      : DEFAULT_NOTIFICATION_PREFERENCES.frequency;
+
+  return {
+    categories,
+    frequency,
+    deadlineRemindersEnabled:
+      typeof obj.deadlineRemindersEnabled === 'boolean'
+        ? obj.deadlineRemindersEnabled
+        : DEFAULT_NOTIFICATION_PREFERENCES.deadlineRemindersEnabled,
+    savedSearchAlertsEnabled:
+      typeof obj.savedSearchAlertsEnabled === 'boolean'
+        ? obj.savedSearchAlertsEnabled
+        : DEFAULT_NOTIFICATION_PREFERENCES.savedSearchAlertsEnabled,
+    emailAlertsOptIn:
+      typeof obj.emailAlertsOptIn === 'boolean'
+        ? obj.emailAlertsOptIn
+        : DEFAULT_NOTIFICATION_PREFERENCES.emailAlertsOptIn,
+    pauseAll:
+      typeof obj.pauseAll === 'boolean'
+        ? obj.pauseAll
+        : DEFAULT_NOTIFICATION_PREFERENCES.pauseAll,
+  };
+}
+
+function isMissingColumnError(err: { message?: string; code?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return (
+    err.code === '42703' ||
+    err.code === 'PGRST204' ||
+    /column .* does not exist|could not find the .* column/i.test(err.message || '')
+  );
+}
+
 export async function loadUserSyncedData(
   user: { id: string; email: string; name?: string; university?: string },
   opportunities: Opportunity[],
@@ -122,7 +182,7 @@ export async function loadUserSyncedData(
   }
 
   try {
-    const [profileRes, savedRes, appsRes, checklistsRes, searchesRes, notifsRes] =
+    const [profileRes, savedRes, appsRes, checklistsRes, searchesRes, initialNotifsRes] =
       await Promise.all([
         supabase
           .from('profiles')
@@ -145,10 +205,24 @@ export async function loadUserSyncedData(
           .order('created_at', { ascending: false }),
         supabase
           .from('notifications')
-          .select('id, title, body, is_read, created_at')
+          .select('id, title, body, is_read, created_at, type, dedupe_key, opportunity_id, saved_search_id, emailed_at')
           .eq('user_id', user.id)
           .order('created_at', { ascending: false }),
       ]);
+
+    let notifsData: Array<Record<string, unknown>> =
+      (initialNotifsRes.data as Array<Record<string, unknown>> | null) || [];
+    let notifsError = initialNotifsRes.error;
+
+    if (isMissingColumnError(notifsError)) {
+      const fallbackNotifs = await supabase
+        .from('notifications')
+        .select('id, title, body, is_read, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      notifsData = (fallbackNotifs.data as Array<Record<string, unknown>> | null) || [];
+      notifsError = fallbackNotifs.error;
+    }
 
     const firstError =
       profileRes.error ||
@@ -156,7 +230,7 @@ export async function loadUserSyncedData(
       appsRes.error ||
       checklistsRes.error ||
       searchesRes.error ||
-      notifsRes.error;
+      notifsError;
 
     if (firstError) {
       return { ok: false, error: firstError.message };
@@ -311,22 +385,49 @@ export async function loadUserSyncedData(
     });
 
     // 6. Notifications
-    const notifications: LocalNotification[] = (notifsRes.data || []).map((row) => {
-      const isReminder = row.title.startsWith('Deadline reminder:');
-      const matchedOpp = isReminder
-        ? opportunities.find((o) => row.title === `Deadline reminder: ${o.title}`)
-        : undefined;
+    const searchByDbId = new Map<string, SavedSearch>();
+    for (const s of savedSearches) {
+      if (s.dbId) searchByDbId.set(s.dbId, s);
+    }
+
+    const notifications: LocalNotification[] = notifsData.map((row) => {
+      const id = String(row.id);
+      const title = String(row.title || '');
+      const body = String(row.body || '');
+      const rowType = row.type === 'deadline_reminder' || row.type === 'saved_search'
+        ? row.type
+        : title.startsWith('Deadline reminder')
+          ? 'deadline_reminder'
+          : 'saved_search';
+      const dbOppId = typeof row.opportunity_id === 'string' ? row.opportunity_id : undefined;
+      const dbSearchId = typeof row.saved_search_id === 'string' ? row.saved_search_id : undefined;
+      const matchedOpp = dbOppId
+        ? oppByDbId.get(dbOppId)
+        : opportunities.find(
+            (o) => title === `Deadline reminder: ${o.title}` || title.endsWith(`: ${o.title}`)
+          );
+      const matchedSearch = dbSearchId ? searchByDbId.get(dbSearchId) : undefined;
+
       return {
-        id: `notif-db-${row.id}`,
-        dbId: row.id,
-        title: row.title,
-        message: row.body,
-        createdAt: formatDbTimestampLabel(row.created_at),
+        id: `notif-db-${id}`,
+        dbId: id,
+        dedupeKey: typeof row.dedupe_key === 'string' ? row.dedupe_key : undefined,
+        title,
+        message: body,
+        createdAt: formatDbTimestampLabel(
+          typeof row.created_at === 'string' ? row.created_at : undefined
+        ),
         read: Boolean(row.is_read),
-        type: isReminder ? 'deadline_reminder' : 'saved_search',
+        type: rowType,
         opportunityId: matchedOpp?.id,
+        dbOpportunityId: dbOppId,
+        savedSearchId: matchedSearch?.id,
+        dbSavedSearchId: dbSearchId,
+        emailedAt: typeof row.emailed_at === 'string' ? row.emailed_at : null,
       };
     });
+
+    const notificationPrefs = parseNotificationPreferences(rawPrefs.notificationPreferences);
 
     return {
       ok: true,
@@ -337,6 +438,7 @@ export async function loadUserSyncedData(
         tracker: Array.from(trackerMap.values()),
         savedSearches,
         notifications,
+        notificationPrefs,
       },
     };
   } catch (err) {
@@ -402,6 +504,54 @@ export async function syncProfileAndFollowedOrgs(
       preferences: mergedPrefs,
     });
 
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Sync failed.' };
+  }
+}
+
+export async function syncNotificationPreferences(
+  user: { id: string; email: string },
+  prefs: NotificationPreferences
+): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Backend is not connected.' };
+  try {
+    const { data: existing, error: readErr } = await supabase
+      .from('profiles')
+      .select('id, preferences')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (readErr) return { ok: false, error: readErr.message };
+
+    const existingPrefs =
+      existing?.preferences &&
+      typeof existing.preferences === 'object' &&
+      !Array.isArray(existing.preferences)
+        ? (existing.preferences as Record<string, unknown>)
+        : {};
+
+    const mergedPrefs: Record<string, unknown> = {
+      ...existingPrefs,
+      notificationPreferences: prefs,
+    };
+
+    if (existing) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ preferences: mergedPrefs })
+        .eq('id', user.id);
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    }
+
+    const { error } = await supabase.from('profiles').insert({
+      id: user.id,
+      email: user.email,
+      role: 'student',
+      preferences: mergedPrefs,
+    });
     if (error) return { ok: false, error: error.message };
     return { ok: true };
   } catch (err) {
@@ -583,6 +733,28 @@ export async function syncCreateNotificationIdempotent(
 ): Promise<SyncResult<{ dbId: string; read: boolean; inserted: boolean }>> {
   if (!supabase) return { ok: false, error: 'Backend is not connected.' };
   try {
+    const dedupeKey = notif.dedupeKey?.trim();
+
+    if (dedupeKey) {
+      const { data: byKey, error: keyErr } = await supabase
+        .from('notifications')
+        .select('id, is_read')
+        .eq('user_id', userId)
+        .eq('dedupe_key', dedupeKey)
+        .limit(1);
+
+      if (!keyErr && byKey && byKey.length > 0) {
+        return {
+          ok: true,
+          data: {
+            dbId: byKey[0].id,
+            read: Boolean(byKey[0].is_read),
+            inserted: false,
+          },
+        };
+      }
+    }
+
     const { data: existing, error: checkErr } = await supabase
       .from('notifications')
       .select('id, is_read')
@@ -604,22 +776,74 @@ export async function syncCreateNotificationIdempotent(
       };
     }
 
+    const richPayload: Record<string, unknown> = {
+      user_id: userId,
+      title: notif.title,
+      body: notif.message,
+      is_read: notif.read,
+      type: notif.type,
+      dedupe_key: dedupeKey || null,
+      opportunity_id: notif.dbOpportunityId || null,
+      saved_search_id: notif.dbSavedSearchId || null,
+    };
+
     const { data, error } = await supabase
       .from('notifications')
-      .insert({
-        user_id: userId,
-        title: notif.title,
-        body: notif.message,
-        is_read: notif.read,
-      })
+      .insert(richPayload)
       .select('id')
       .single();
 
-    if (error) return { ok: false, error: error.message };
-    return {
-      ok: true,
-      data: { dbId: data.id, read: notif.read, inserted: true },
-    };
+    if (!error && data) {
+      return {
+        ok: true,
+        data: { dbId: data.id, read: notif.read, inserted: true },
+      };
+    }
+
+    // Handle race conflict on (user_id, dedupe_key)
+    if (error && error.code === '23505' && dedupeKey) {
+      const { data: raced } = await supabase
+        .from('notifications')
+        .select('id, is_read')
+        .eq('user_id', userId)
+        .eq('dedupe_key', dedupeKey)
+        .limit(1);
+      if (raced && raced.length > 0) {
+        return {
+          ok: true,
+          data: {
+            dbId: raced[0].id,
+            read: Boolean(raced[0].is_read),
+            inserted: false,
+          },
+        };
+      }
+    }
+
+    // Graceful fallback if notifications_alerts.sql migration hasn't been run yet
+    if (isMissingColumnError(error)) {
+      const { data: baseData, error: baseErr } = await supabase
+        .from('notifications')
+        .insert({
+          user_id: userId,
+          title: notif.title,
+          body: notif.message,
+          is_read: notif.read,
+        })
+        .select('id')
+        .single();
+
+      if (baseErr || !baseData) {
+        return { ok: false, error: baseErr?.message || 'Could not save notification.' };
+      }
+
+      return {
+        ok: true,
+        data: { dbId: baseData.id, read: notif.read, inserted: true },
+      };
+    }
+
+    return { ok: false, error: error?.message || 'Could not save notification.' };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Sync failed.' };
   }

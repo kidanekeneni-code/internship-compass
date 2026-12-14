@@ -267,19 +267,25 @@ export interface NotificationPreferences {
   categories: OpportunityCategory[];
   frequency: NotificationFrequency;
   deadlineRemindersEnabled: boolean;
+  savedSearchAlertsEnabled: boolean;
+  emailAlertsOptIn: boolean;
   pauseAll: boolean;
 }
 
 export interface LocalNotification {
   id: string;
   dbId?: string;
+  dedupeKey?: string;
   title: string;
   message: string;
   createdAt: string;
   read: boolean;
   type: 'saved_search' | 'deadline_reminder';
   opportunityId?: string;
+  dbOpportunityId?: string;
   savedSearchId?: string;
+  dbSavedSearchId?: string;
+  emailedAt?: string | null;
 }
 
 export interface IssueReport {

@@ -57,6 +57,8 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   ],
   frequency: 'Immediately',
   deadlineRemindersEnabled: true,
+  savedSearchAlertsEnabled: true,
+  emailAlertsOptIn: false,
   pauseAll: false,
 };
 
@@ -366,11 +368,36 @@ export function loadNotificationPrefs(): NotificationPreferences {
       Array.isArray(stored.categories)
         ? stored.categories
         : DEFAULT_NOTIFICATION_PREFERENCES.categories,
+    deadlineRemindersEnabled:
+      typeof stored.deadlineRemindersEnabled === 'boolean'
+        ? stored.deadlineRemindersEnabled
+        : DEFAULT_NOTIFICATION_PREFERENCES.deadlineRemindersEnabled,
+    savedSearchAlertsEnabled:
+      typeof stored.savedSearchAlertsEnabled === 'boolean'
+        ? stored.savedSearchAlertsEnabled
+        : DEFAULT_NOTIFICATION_PREFERENCES.savedSearchAlertsEnabled,
+    emailAlertsOptIn:
+      typeof stored.emailAlertsOptIn === 'boolean'
+        ? stored.emailAlertsOptIn
+        : DEFAULT_NOTIFICATION_PREFERENCES.emailAlertsOptIn,
+    pauseAll:
+      typeof stored.pauseAll === 'boolean'
+        ? stored.pauseAll
+        : DEFAULT_NOTIFICATION_PREFERENCES.pauseAll,
   };
 }
 
 export function saveNotificationPrefs(prefs: NotificationPreferences): void {
   writeJson(KEYS.notificationPrefs, prefs);
+}
+
+export function loadDismissedAlertKeys(scope = 'local'): string[] {
+  const stored = readJson<unknown>(`ic_dismissed_alerts_${scope}_v1`, []);
+  return Array.isArray(stored) ? stored.filter((v): v is string => typeof v === 'string') : [];
+}
+
+export function saveDismissedAlertKeys(keys: string[], scope = 'local'): void {
+  writeJson(`ic_dismissed_alerts_${scope}_v1`, keys.slice(0, 500));
 }
 
 export function loadDocumentVault(): VaultDocumentItem[] {
