@@ -62,7 +62,7 @@ npm run dev
 
 ## Deployment status
 
-NOT deployed. There is no live public deployment yet ($0 free-tier preview only). The app workspace lives in Google AI Studio: https://aistudio.google.com/apps/d380e204-bb31-4cd2-a2d8-34a05af799a4
+Live public deployment (14 Dec 2026, Vercel Hobby free plan, $0): https://internship-compass-ochre.vercel.app — verified with Supabase data (33 organisations, 9 opportunities). Email sending is not active without a provider key/domain. The app workspace lives in Google AI Studio: https://aistudio.google.com/apps/d380e204-bb31-4cd2-a2d8-34a05af799a4
 
 ## Notes
 
