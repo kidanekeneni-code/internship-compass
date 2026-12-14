@@ -1,6 +1,6 @@
 # Public Source Discovery Workflow (Report-Only)
 
-**Status:** Active as a free (`$0`), **report-only** GitHub Actions workflow. **Never auto-publishes** to live `opportunities`.
+**Status (verified 14 Dec 2026):** Active as a free (`$0`), **report-only** GitHub Actions workflow. **Never auto-publishes** to live `opportunities`. First manual GitHub Actions run succeeded on 14 Dec 2026 (**12 sources checked, 11 reachable, 1 unreachable**).
 
 ---
 
@@ -48,6 +48,6 @@
 
 ---
 
-## Why Supabase `review_queue` is not written automatically
+## Why CI discovery does not write to `review_queue` automatically
 
-Writing directly to `public.review_queue` in Supabase requires an **admin** credential (an admin user session or `SUPABASE_SERVICE_ROLE_KEY`) because Row-Level Security restricts `review_queue` writes to `public.is_admin()`. To keep this `$0` public CI workflow free of privileged secrets, `scripts/discovery.mjs` stays **report-only** (`discovery-report.json` + `discovery-report.md` artifacts) until a dedicated admin review worker is intentionally enabled.
+Writing to `public.review_queue` in Supabase requires an **admin** credential (`profiles.role = 'admin'` via Admin UI, or `service_role` in a privileged backend) because Row-Level Security restricts `review_queue` writes to `public.is_admin()`. To keep this `$0` GitHub Actions workflow free of privileged secrets, `scripts/discovery.mjs` stays **report-only** (`discovery-report.json` + `discovery-report.md` artifacts and Job Summary), while authenticated admins (`profiles.role = 'admin'`) can manage `public.review_queue` and `public.sources` directly in the app's Admin workspace.

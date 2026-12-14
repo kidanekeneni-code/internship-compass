@@ -1,6 +1,6 @@
 # Internship Compass — Backend Setup Guide (Supabase)
 
-**Current status:** Supabase project connected (free plan). Organisations and opportunities are read from Supabase and signed-in user data syncs to Supabase. Signed-out/demo fallback stays local in your browser. The app is not deployed yet.
+**Current status (verified 14 Dec 2026):** Supabase free-tier project connected (`33` organisations, `9` opportunities). Public reads, signed-in student sync, private `document-vault` file uploads, in-app alert generation, report-only discovery, and admin writes (`profiles.role = 'admin'`) are wired and verified. **NOT deployed yet ($0).** External email sending is **not active** (missing email provider API key + verified sender domain/from address).
 
 ---
 
@@ -9,9 +9,10 @@
 - **`src/lib/supabaseClient.ts`** — Reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from environment variables. If either is missing, it keeps `supabase` as `null` and leaves the app in Demo mode.
 - **`src/lib/backendStatus.ts`** — Reports `"Backend connected"` when keys are configured, or `"Demo mode — backend not connected yet. Data is saved only in this browser."` when they are missing.
 - **`src/lib/authService.ts`** — Uses real Supabase Auth (`signUp`, `signInWithPassword`, `signOut`, `getSession`) when configured, and falls back smoothly to local demo sign-in when in Demo mode.
-- **`supabase/schema.sql`** — Creates the 11 PostgreSQL tables (`profiles`, `organisations`, `opportunities`, `saved_opportunities`, `applications`, `document_checklists`, `saved_searches`, `notifications`, `sources`, `review_queue`, `change_history`) and enables Row-Level Security (RLS) on every table.
+- **`supabase/schema.sql`** — Creates the 11 core PostgreSQL tables (`profiles`, `organisations`, `opportunities`, `saved_opportunities`, `applications`, `document_checklists`, `saved_searches`, `notifications`, `sources`, `review_queue`, `change_history`) and enables Row-Level Security (RLS) on every table.
+- **`supabase/notifications_alerts.sql`** — Idempotent migration adding alert type, `dedupe_key` + unique `(user_id, dedupe_key)` index, `opportunity_id`, `saved_search_id`, and `emailed_at` to `public.notifications`.
 - **`supabase/storage.sql`** — Creates the **private** `document-vault` Storage bucket (`public = false`, 10 MB limit, PDF/PNG/JPEG/WEBP/DOC/DOCX/TXT only), adds storage metadata columns (`storage_path`, `file_size`, `mime_type`) to `public.documents`, and enforces own-user RLS on both `public.documents` and `storage.objects` (`(storage.foldername(name))[1] = auth.uid()::text`).
-- **`supabase/seed.sql`** — Seeds the 33 Ethiopian organisations to follow and the 9 real opportunities (3 open remote internships from AXUM SEC Technology PLC + 6 scholarships) without inventing any deadlines, funding amounts, pay, or unverified URLs.
+- **`supabase/seed.sql`** — Seeds the 33 Ethiopian organisations to follow and the 9 real opportunities (3 open remote internships from AXUM SEC Technology PLC with `deadline = null` + 6 scholarships) without inventing any deadlines, funding amounts, pay, or unverified URLs.
 
 ---
 
@@ -36,13 +37,13 @@
    - Paste the full contents of **`supabase/seed.sql`** and click **Run** (safe to re-run — uses `ON CONFLICT DO NOTHING` to add new rows like AXUM SEC Technology PLC and the 3 open internships).
    - Check **Table Editor** to confirm `organisations` has 33 rows and `opportunities` has 9 rows (3 open internships + 6 scholarships). If updating an existing database, also update `last_verified_at = '2026-12-14T00:00:00Z'` on the 4 verified scholarship rows.
 
-4. **Copy your public project URL and `anon` key**
+5. **Copy your public project URL and `anon` key**
    - In the Supabase Dashboard, go to **Project Settings → API** (or **Data API** / **API Keys**).
    - Copy:
      - **Project URL** (looks like `https://abcdefghijklmno.supabase.co`)
      - **`anon` `public` key** (NOT the `service_role` key)
 
-5. **Add the keys locally (never commit `.env.local` to Git)**
+6. **Add the keys locally (never commit `.env.local` to Git)**
    - Create a file named `.env.local` in the project root (or set environment variables in your hosting environment) with:
      ```env
      VITE_SUPABASE_URL="https://your-project-id.supabase.co"
@@ -50,8 +51,8 @@
      ```
    - Restart the dev server (`npm run dev`).
 
-6. **Verify the connection**
-   - Open **Admin Verification (Demo)** or **Sources** in the footer, or open the **Sign in** page.
+7. **Verify the connection**
+   - Open **Admin Verification** or **Sources** in the footer, or open the **Sign in** page.
    - The status banner will change from `"Demo mode — backend not connected yet. Data is saved only in this browser."` to **`"Backend connected"`**.
 
 ---
@@ -64,29 +65,31 @@
 
 ---
 
-## Next backend phases
+## Promoting an admin manually (project owner only)
 
-1. Real database sync is done (see Data wiring below).
-2. **Admin writes & role promotion (done — Part 5)** — When signed in as an account whose `public.profiles.role = 'admin'`, the Admin workspace (`Opportunities`, `Sources`, and `Review Queue`) writes directly to Supabase (`opportunities`, `change_history`, `sources`, `review_queue`) under RLS `public.is_admin()`. Every admin mutation checks both errors and affected rows and refreshes from Supabase after opportunity edits.
-3. **Promoting an admin manually (project owner only)** — New sign-ups always default to `role = 'student'` and cannot self-promote under RLS (`profiles_insert_own` / `profiles_update_own_or_admin`). To grant admin access to your own account, run this in the Supabase Dashboard **SQL Editor**:
-   ```sql
-   update public.profiles
-   set role = 'admin'
-   where email = 'your-admin-email@example.com';
-   ```
-   Then sign out and sign back in (or reload) in the app so the session picks up `profiles.role = 'admin'`.
-4. **Automated email dispatch (ready, inactive)** — `supabase/functions/send-alerts/index.ts` is prepared for scheduled email reminders and safely no-ops until `RESEND_API_KEY` and `ALERT_FROM_EMAIL` are set.
-5. **Read-only discovery worker (ready)** — `.github/workflows/discovery.yml` runs `scripts/discovery.mjs` to check official public URLs and upload `discovery-report.json` / `discovery-report.md` artifacts without auto-publishing.
+New sign-ups always default to `role = 'student'` and cannot self-promote under RLS (`profiles_insert_own` / `profiles_update_own_or_admin`). To grant admin access to your own account, run this in the Supabase Dashboard **SQL Editor**:
 
+```sql
+update public.profiles
+set role = 'admin'
+where email = 'your-admin-email@example.com';
+```
 
-## Data wiring (connected)
+Then sign out and sign back in (or reload) in the app so the session picks up `profiles.role = 'admin'`.
 
-- Reads from Supabase: when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set, the app fetches organisations and opportunities from Supabase on load (anon key, public read policies) and uses them across Home, Explore/Search, Scholarships, Internships, detail pages, feeds, comparison, calendar and Admin counts. Database rows hold core fields and are merged with the local rich details (eligibility, documents, application steps, change history) matched by title. Admin shows Backend connected plus the real fetched counts, for example Data source: Supabase (33 organisations, 9 opportunities).
-- Syncs for signed-in users: profile/preferences (including followed organisation names) to profiles, saved opportunities to saved_opportunities, tracker status/reminder days/history to applications, document checklist ticks to document_checklists, saved searches to saved_searches, and notifications plus read state to notifications. Row Level Security own-row policies apply; opportunity references use the database UUIDs. On sign-in the user's rows are loaded and shown. Synced is only shown when a write actually succeeds; if a write fails the local copy is kept with a Saved on this device. Could not sync yet. message.
-- Stays local: signed-out/demo use keeps working in localStorage (saves, follows, tracker, checklists, saved searches, notifications, preferences) and browsing needs no account. Signed-out data is not auto-uploaded on sign-in and is not deleted on sign-in/sign-out. If Supabase is unreachable or keys are missing, the app falls back to local demo data, Admin shows Demo mode and Data source: local demo data.
-- **Document Vault file uploads (connected):** Signed-in users can upload files (PDF, PNG, JPEG, WEBP, DOC, DOCX, TXT up to 10 MB) to the **private** `document-vault` Storage bucket under `<userId>/<timestamp>-<filename>`, tracked in `public.documents` with own-user RLS. Files are never public and are opened or downloaded only via short-lived 60-second signed URLs (`createSignedUrl`). Signed-out users stay in an honest local-only checklist mode (`localStorage`) with no server uploads.
+---
+
+## Verified live state & data wiring (14 Dec 2026)
+
+- **Catalog reads (`public.organisations`, `public.opportunities`):** Supabase holds **33 organisations** and **9 opportunities** (3 open remote AXUM SEC Technology PLC internships with `deadline = null` + 6 scholarships). Database rows are fetched on load with the `anon` key and merged with rich local details matched by title; `Admin` shows real fetched counts (`Data source: Supabase (33 organisations, 9 opportunities)`).
+- **Signed-in student sync:** Profile/preferences (including followed organisation names) sync to `profiles`, saved opportunities to `saved_opportunities`, tracker status/reminder days/history to `applications`, document checklist ticks to `document_checklists`, saved searches to `saved_searches`, notification preferences to `profiles.preferences.notificationPreferences`, and in-app notifications + read state to `notifications` under own-row RLS. `Synced` is only shown when a write actually succeeds.
+- **Signed-out / Demo local fallback:** Signed-out/demo use keeps working in `localStorage` (saves, follows, tracker, checklists, saved searches, notifications, preferences, local document checklists) and browsing needs no account. Signed-out data is not auto-uploaded on sign-in and is not deleted on sign-in/sign-out. If Supabase is unreachable or keys are missing, the app falls back to local demo data.
+- **Private Document Vault uploads (`document-vault`):** Signed-in users can upload files (PDF, PNG, JPEG, WEBP, DOC, DOCX, TXT up to 10 MB) to the **private** `document-vault` Storage bucket (`public = false`) under `<userId>/<timestamp>-<filename>`, tracked in `public.documents` with own-user RLS (`(storage.foldername(name))[1] = auth.uid()::text`). Files are opened/downloaded only via short-lived 60-second signed URLs (`createSignedUrl`). Upload, list, download, and delete were tested live on 14 Dec 2026 with a temporary test user (deleted afterwards). Signed-out mode stays local-only in `localStorage`.
+- **In-app alerts & inactive email sending (`send-alerts`):** In-app deadline reminders (`7`, `3`, and `1` days before real deadlines) and saved-search alerts are stored in `public.notifications` with `dedupe_key` deduplication, honouring pause and per-type preferences. External **email sending is NOT active** — missing a configured email provider API key (e.g. `RESEND_API_KEY`) and verified sender domain/from address (`ALERT_FROM_EMAIL`); `supabase/functions/send-alerts/index.ts` is ready and safely no-ops returning `'email provider not configured'` (see [docs/EMAIL_ALERTS.md](EMAIL_ALERTS.md)).
+- **Discovery workflow (report-only):** `.github/workflows/discovery.yml` + `scripts/discovery.mjs` check public official source URLs daily and via manual `workflow_dispatch`, outputting report-only `discovery-report.json` / `discovery-report.md` artifacts and a Job Summary without auto-publishing. First manual run succeeded on 14 Dec 2026 (**12 sources checked, 11 reachable, 1 unreachable**; see [docs/DISCOVERY.md](DISCOVERY.md)).
 - **Admin writes (connected for `profiles.role = 'admin'`):**
-  - **Opportunities:** Admins can edit deadline and status (with calendar date validation and explicit inline confirmation before clearing a deadline to `NULL`), recheck listings, and create verified opportunities (`public.opportunities` + `public.change_history`), then refresh from Supabase so the UI reflects persisted database state.
-  - **Review Queue (`public.review_queue`):** Admins can approve or reject queued candidates. Approving an incomplete/unverified row sets `status = 'approved'` as **approved-for-manual-entry** and does **not** auto-create a live opportunity unless all 7 critical verified fields are present.
-  - **Sources Registry (`public.sources`):** Admins can create, update, deactivate (`health = 'inactive'`), and record checks on official sources.
-  - Signed-out users and signed-in `'student'` accounts see an honest **Demo/local mode** notice; any Supabase admin write attempted by a non-admin is rejected by RLS (`0` rows / permission denied) and surfaced as a failure. Never put the `service_role` key in the frontend or in Git; the `anon` key is safe only because Row Level Security is enabled on every table.
+  - **Opportunities:** Edit deadline and status (with date validation, explicit confirmation before clearing deadline to `NULL`, and `public.change_history`), recheck listings, and create verified listings, then refresh from Supabase so the UI reflects persisted database state (deadline edit + restore verified on DAAD PhD JKUAT, `21 Dec 2026 midnight CET`).
+  - **Review Queue (`public.review_queue`):** Approve or reject queued candidates; incomplete/unverified rows approve only as **approved-for-manual-entry** and never auto-create live listings.
+  - **Sources Registry (`public.sources`):** Create, update, deactivate (`health = 'inactive'`), and record manual checks.
+  - **Non-admin / signed-out behaviour:** Every admin mutation checks errors and affected rows; signed-in student writes fail cleanly via RLS (`0` rows / permission denied), and signed-out or non-admin accounts display an honest Demo/local notice.
+- **Additional end-to-end checks passed (14 Dec 2026):** CV Builder pre-fill, opportunity eligibility checklist, notification preferences persistence, and signed-out local fallback. Never put `service_role` in the frontend or Git.

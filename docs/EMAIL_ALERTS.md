@@ -1,16 +1,16 @@
 # Email Alert Readiness (`send-alerts`)
 
-**Current status:** **In-app alerts are active; external email sending is NOT active yet ($0 — no email provider key or verified sender domain is configured).**
+**Current status (verified 14 Dec 2026):** **In-app alerts are active; external email sending is NOT active ($0 — missing an email provider API key such as `RESEND_API_KEY` and a verified sender domain/from address; the Edge Function safely no-ops returning `'email provider not configured'`).**
 
 ---
 
 ## What is active now
 
 1. **Alert generation from real data (`src/utils/alertEngine.ts`)**:
-   - **Deadline reminders (7, 3, and 1 days):** Generated for saved or tracked opportunities that have a real confirmed deadline (`deadlineIso` is present and not closed). Listings without a confirmed deadline (such as the open AXUM SEC remote internships) never generate invented deadline alerts.
+   - **Deadline reminders (7, 3, and 1 days):** Generated for saved or tracked opportunities that have a real confirmed deadline (`deadlineIso` is present and not closed). Listings without a confirmed deadline (such as the open AXUM SEC remote internships with `deadline = null`) never generate invented deadline alerts.
    - **Saved-search matches:** Generated when verified non-closed opportunities match a student's saved search filters.
    - **Deduplication (`dedupe_key`):** Every alert carries a deterministic `dedupe_key` (for example `dl:<oppId>:7d:<deadlineIso>` or `srch:<searchId>:opp:<oppId>`). Re-running alert evaluation never creates repeat rows.
-   - **Preference enforcement:**
+   - **Preference enforcement (persisted & verified 14 Dec 2026):**
      - `pauseAll: true` stops all alert generation.
      - Per-type toggles (`deadlineRemindersEnabled`, `savedSearchAlertsEnabled`, `emailAlertsOptIn`) and category filters are respected.
      - Signed-in users store preferences in `profiles.preferences.notificationPreferences` and notifications in `public.notifications` under own-user RLS.
