@@ -74,6 +74,7 @@ import {
 import { INITIAL_REVIEW_QUEUE, INITIAL_SOURCE_REGISTRY } from './data/adminWorkflowData';
 import { getSessionWithFallback } from './lib/authService';
 import { loadPublicCatalog } from './lib/dataService';
+import { loadCloudDocuments } from './lib/documentVaultService';
 import { supabase } from './lib/supabaseClient';
 import {
   loadUserSyncedData,
@@ -224,16 +225,19 @@ export default function App() {
 
         if (sessionRes.user?.id) {
           setSupabaseUserId(sessionRes.user.id);
-          const syncRes = await loadUserSyncedData(
-            {
-              id: sessionRes.user.id,
-              email: sessionRes.user.email,
-              name: sessionRes.user.name,
-              university: sessionRes.user.university,
-            },
-            catalog.opportunities,
-            catalog.organisations
-          );
+          const [syncRes, docsRes] = await Promise.all([
+            loadUserSyncedData(
+              {
+                id: sessionRes.user.id,
+                email: sessionRes.user.email,
+                name: sessionRes.user.name,
+                university: sessionRes.user.university,
+              },
+              catalog.opportunities,
+              catalog.organisations
+            ),
+            loadCloudDocuments(sessionRes.user.id),
+          ]);
           if (cancelled) return;
           if (syncRes.ok && syncRes.data) {
             const deviceNotes = loadUserDeviceNotes(sessionRes.user.id);
@@ -253,6 +257,9 @@ export default function App() {
               tone: 'warning',
               message: 'Could not load saved account data. Showing device copy.',
             });
+          }
+          if (docsRes.ok && docsRes.data) {
+            setDocumentVault(docsRes.data);
           }
         } else {
           setSupabaseUserId(null);
@@ -1075,16 +1082,19 @@ export default function App() {
       setSupabaseUserId(uid);
       setUserSyncLoaded(false);
 
-      loadUserSyncedData(
-        {
-          id: uid,
-          email: user.email,
-          name: user.name,
-          university: user.university,
-        },
-        opportunities,
-        organisations
-      ).then((syncRes) => {
+      Promise.all([
+        loadUserSyncedData(
+          {
+            id: uid,
+            email: user.email,
+            name: user.name,
+            university: user.university,
+          },
+          opportunities,
+          organisations
+        ),
+        loadCloudDocuments(uid),
+      ]).then(([syncRes, docsRes]) => {
         if (syncRes.ok && syncRes.data) {
           const deviceNotes = loadUserDeviceNotes(uid);
           setProfile(syncRes.data.profile);
@@ -1104,6 +1114,9 @@ export default function App() {
             message: 'Could not load saved account data. Showing device copy.',
           });
         }
+        if (docsRes.ok && docsRes.data) {
+          setDocumentVault(docsRes.data);
+        }
         setUserSyncLoaded(true);
       });
     }
@@ -1121,6 +1134,7 @@ export default function App() {
     setProfile(loadProfile());
     setSavedSearches(loadSavedSearches());
     setNotifications(loadNotifications());
+    setDocumentVault(loadDocumentVault());
     setUserSyncLoaded(true);
   };
 
@@ -1409,7 +1423,11 @@ export default function App() {
           <DocumentVaultPage
             documents={documentVault}
             onSaveDocuments={handleSaveDocuments}
+            onSetDocuments={setDocumentVault}
             onNavigate={navigate}
+            isCloudMode={isSupabaseSignedIn}
+            isBackendConfigured={Boolean(supabase)}
+            userId={supabaseUserId}
           />
         )}
 

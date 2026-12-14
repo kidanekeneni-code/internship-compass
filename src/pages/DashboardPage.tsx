@@ -273,7 +273,10 @@ export function DashboardPage({
             {
               page: 'document_vault' as PageRoute,
               title: 'Document Vault',
-              note: `${vaultDocumentCount} listed locally`,
+              note:
+                demoUser?.id && backend.connected
+                  ? `${vaultDocumentCount} private files & items`
+                  : `${vaultDocumentCount} listed locally`,
               icon: FolderLock,
             },
             {

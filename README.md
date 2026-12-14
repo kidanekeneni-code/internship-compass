@@ -53,6 +53,7 @@ npm run dev
 - Supabase project connected (free plan). Organisations and opportunities are read from Supabase; signed-in user data syncs to Supabase. Signed-out/demo fallback stays local in `localStorage`.
 - **Setup guide:** [docs/BACKEND.md](docs/BACKEND.md)
 - **Database schema & RLS policies:** [supabase/schema.sql](supabase/schema.sql)
+- **Private Document Vault storage & `documents` RLS:** [supabase/storage.sql](supabase/storage.sql)
 - **Seed data (33 organisations + 9 opportunities: 3 open internships + 6 scholarships):** [supabase/seed.sql](supabase/seed.sql)
 - Sign-in/sign-up uses Supabase Auth when keys are set in `.env.local` (see `.env.example` placeholders); Admin and Auth show "Backend connected".
 
@@ -71,4 +72,5 @@ NOT deployed. There is no live site yet. The app lives in Google AI Studio: http
 - Reads from Supabase: when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set, the app fetches organisations and opportunities from Supabase on load and uses them across Home, Explore/Search, Scholarships, Internships, detail pages, feeds, comparison, calendar and Admin counts. Database rows are merged with the local rich details (eligibility, documents, application steps, change history) matched by title, so no detail is lost. Admin shows the real fetched counts, for example Data source: Supabase (33 organisations, 9 opportunities).
 - Syncs for signed-in users: profile/preferences (including followed organisation names), saved opportunities, tracker status/reminders/history, document checklists, saved searches and notifications are written to Supabase under Row Level Security own-row policies, and loaded again on sign-in. Synced is only shown when a write actually succeeds; if a write fails the local copy is kept with a Saved on this device. Could not sync yet. message.
 - Stays local: signed-out/demo use keeps working in localStorage (saves, follows, tracker, checklists, saved searches, notifications, preferences). Signed-out data is not auto-uploaded on sign-in and is not deleted on sign-in/sign-out. If Supabase is unreachable or keys are missing, the app falls back to local demo data and Admin shows Demo mode with Data source: local demo data.
-- Still left: email alerts, the discovery worker, and file uploads.
+- **Document Vault private uploads:** Signed-in users can upload files (PDF, PNG, JPEG, WEBP, DOC, DOCX, TXT up to 10 MB) to the **private** `document-vault` Supabase Storage bucket (never public; protected by own-user `auth.uid()` folder policies and `public.documents` RLS, accessed only via short-lived 60-second signed links). Signed-out mode stays local-only in `localStorage`. Run `supabase/storage.sql` in the Supabase SQL Editor after `supabase/schema.sql`.
+- Still left: email alerts and the scheduled discovery worker.

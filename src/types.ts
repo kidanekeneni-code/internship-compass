@@ -244,9 +244,13 @@ export type VaultDocumentStatus = 'Ready' | 'In progress' | 'Not started';
 
 export interface VaultDocumentItem {
   id: string;
+  dbId?: string;
   name: string;
   status: VaultDocumentStatus;
   updatedAt: string;
+  storagePath?: string;
+  fileSize?: number;
+  mimeType?: string;
 }
 
 export interface SavedSearch {

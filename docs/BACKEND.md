@@ -10,6 +10,7 @@
 - **`src/lib/backendStatus.ts`** — Reports `"Backend connected"` when keys are configured, or `"Demo mode — backend not connected yet. Data is saved only in this browser."` when they are missing.
 - **`src/lib/authService.ts`** — Uses real Supabase Auth (`signUp`, `signInWithPassword`, `signOut`, `getSession`) when configured, and falls back smoothly to local demo sign-in when in Demo mode.
 - **`supabase/schema.sql`** — Creates the 11 PostgreSQL tables (`profiles`, `organisations`, `opportunities`, `saved_opportunities`, `applications`, `document_checklists`, `saved_searches`, `notifications`, `sources`, `review_queue`, `change_history`) and enables Row-Level Security (RLS) on every table.
+- **`supabase/storage.sql`** — Creates the **private** `document-vault` Storage bucket (`public = false`, 10 MB limit, PDF/PNG/JPEG/WEBP/DOC/DOCX/TXT only), adds storage metadata columns (`storage_path`, `file_size`, `mime_type`) to `public.documents`, and enforces own-user RLS on both `public.documents` and `storage.objects` (`(storage.foldername(name))[1] = auth.uid()::text`).
 - **`supabase/seed.sql`** — Seeds the 33 Ethiopian organisations to follow and the 9 real opportunities (3 open remote internships from AXUM SEC Technology PLC + 6 scholarships) without inventing any deadlines, funding amounts, pay, or unverified URLs.
 
 ---
@@ -25,7 +26,12 @@
    - Paste the full contents of **`supabase/schema.sql`** and click **Run**.
    - Confirm there are no errors. This creates all 11 tables and enables Row-Level Security.
 
-3. **Seed / refresh the initial data**
+3. **Set up private Document Vault storage**
+   - In the **SQL Editor**, open a new query.
+   - Paste the full contents of **`supabase/storage.sql`** and click **Run** (safe to re-run — idempotent).
+   - Confirm in **Storage** that the bucket **`document-vault`** exists and is marked **Private** (never public), with a 10 MB limit and allowed MIME types (PDF, PNG, JPEG, WEBP, DOC, DOCX, TXT).
+
+4. **Seed / refresh the initial data**
    - In the **SQL Editor**, open a new query.
    - Paste the full contents of **`supabase/seed.sql`** and click **Run** (safe to re-run — uses `ON CONFLICT DO NOTHING` to add new rows like AXUM SEC Technology PLC and the 3 open internships).
    - Check **Table Editor** to confirm `organisations` has 33 rows and `opportunities` has 9 rows (3 open internships + 6 scholarships). If updating an existing database, also update `last_verified_at = '2026-12-14T00:00:00Z'` on the 4 verified scholarship rows.
@@ -70,4 +76,5 @@
 - Reads from Supabase: when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set, the app fetches organisations and opportunities from Supabase on load (anon key, public read policies) and uses them across Home, Explore/Search, Scholarships, Internships, detail pages, feeds, comparison, calendar and Admin counts. Database rows hold core fields and are merged with the local rich details (eligibility, documents, application steps, change history) matched by title. Admin shows Backend connected plus the real fetched counts, for example Data source: Supabase (33 organisations, 9 opportunities).
 - Syncs for signed-in users: profile/preferences (including followed organisation names) to profiles, saved opportunities to saved_opportunities, tracker status/reminder days/history to applications, document checklist ticks to document_checklists, saved searches to saved_searches, and notifications plus read state to notifications. Row Level Security own-row policies apply; opportunity references use the database UUIDs. On sign-in the user's rows are loaded and shown. Synced is only shown when a write actually succeeds; if a write fails the local copy is kept with a Saved on this device. Could not sync yet. message.
 - Stays local: signed-out/demo use keeps working in localStorage (saves, follows, tracker, checklists, saved searches, notifications, preferences) and browsing needs no account. Signed-out data is not auto-uploaded on sign-in and is not deleted on sign-in/sign-out. If Supabase is unreachable or keys are missing, the app falls back to local demo data, Admin shows Demo mode and Data source: local demo data.
-- Still left: email alerts, the discovery worker, and file uploads. Never put the service_role key in the frontend or in Git; the anon key is safe only because Row Level Security is on.
+- **Document Vault file uploads (connected):** Signed-in users can upload files (PDF, PNG, JPEG, WEBP, DOC, DOCX, TXT up to 10 MB) to the **private** `document-vault` Storage bucket under `<userId>/<timestamp>-<filename>`, tracked in `public.documents` with own-user RLS. Files are never public and are opened or downloaded only via short-lived 60-second signed URLs (`createSignedUrl`). Signed-out users stay in an honest local-only checklist mode (`localStorage`) with no server uploads.
+- Still left: email alerts and the discovery worker. Never put the service_role key in the frontend or in Git; the anon key is safe only because Row Level Security is on.
