@@ -4,7 +4,7 @@
 
 Internship Compass is a student opportunity intelligence platform for Ethiopian university students. Discover real, verified internships and global scholarships, check eligibility, track applications, and apply through official links.
 
-Built with React, TypeScript and Tailwind in Google AI Studio with Gemini.
+Built with React, TypeScript and Tailwind.
 
 ## Who it is for
 
@@ -62,7 +62,7 @@ npm run dev
 
 ## Deployment status
 
-Live public deployment (14 Dec 2026, Vercel Hobby free plan, $0): https://internship-compass-ochre.vercel.app — verified with Supabase data (33 organisations, 9 opportunities). Email sending is not active without a provider key/domain. The app workspace lives in Google AI Studio: https://aistudio.google.com/apps/d380e204-bb31-4cd2-a2d8-34a05af799a4
+Live public deployment (14 Dec 2026, Vercel Hobby free plan, $0): https://internship-compass-ochre.vercel.app — verified with Supabase data (33 organisations, 9 opportunities). Email sending is not active without a provider key/domain.
 
 ## Notes
 
